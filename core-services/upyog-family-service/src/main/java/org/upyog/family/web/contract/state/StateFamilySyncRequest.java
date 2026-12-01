@@ -11,7 +11,7 @@ import lombok.Setter;
 import org.egov.common.contract.request.RequestInfo;
 
 /**
- * Request payload from State Wrapper pushing State Family & Members into UPYOG (UC2).
+ * Request payload from State Wrapper pushing State Family &amp; Members into UPYOG (UC2).
  *
  * @author UPYOG Team
  * @since 1.0.0

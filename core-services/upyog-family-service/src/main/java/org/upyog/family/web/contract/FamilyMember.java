@@ -1,10 +1,7 @@
 package org.upyog.family.web.contract;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.annotation.JsonSetter;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -25,7 +22,7 @@ import java.util.List;
  * runtime additions without requiring service redeployment.</p>
  *
  * <p>Maps to database table {@code ug_family_member} maintaining active status, Aadhaar consent token,
- * historical exit audit data, and enriched citizen profile demographics.</p>
+ * historical exit audit data, member approval status, and declared member assets (property, income, vehicle).</p>
  *
  * @author UPYOG Team
  * @since 1.0.0
@@ -42,6 +39,12 @@ public class FamilyMember {
      */
     @JsonProperty("id")
     private String id;
+
+    /**
+     * Formatted business identifier generated via UPYOG IdGen (e.g. {@code FAM-MBR-2026-000001}).
+     */
+    @JsonProperty("memberId")
+    private String memberId;
 
     /**
      * The business identifier of the parent family unit (e.g. {@code FAM-2026-0001}).
@@ -110,6 +113,12 @@ public class FamilyMember {
     private Boolean isVerified;
 
     /**
+     * Member approval status flag. Default is {@code false}; flipped to {@code true} when the family application is approved.
+     */
+    @JsonProperty("isApproved")
+    private Boolean isApproved;
+
+    /**
      * Active residency flag. Set to {@code false} when the member exits, splits, or migrates.
      */
     @JsonProperty("active")
@@ -175,14 +184,14 @@ public class FamilyMember {
     @Valid
     @JsonProperty("properties")
     @Builder.Default
-    private List<UserProperty> properties = new ArrayList<>();
+    private List<MemberProperty> properties = new ArrayList<>();
 
     /**
      * Income declaration and employment verification details for this member.
      */
     @Valid
     @JsonProperty("income")
-    private UserIncomeDetail income;
+    private MemberIncome income;
 
     /**
      * Vehicle ownership declarations for this member.
@@ -190,7 +199,7 @@ public class FamilyMember {
     @Valid
     @JsonProperty("vehicles")
     @Builder.Default
-    private List<UserVehicleDetail> vehicles = new ArrayList<>();
+    private List<MemberVehicle> vehicles = new ArrayList<>();
 
     /**
      * Standard UPYOG audit metadata recording actor UUIDs and epoch creation/modification timestamps.

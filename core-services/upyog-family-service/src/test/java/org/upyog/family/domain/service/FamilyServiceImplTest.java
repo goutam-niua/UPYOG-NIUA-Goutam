@@ -22,7 +22,7 @@ import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.web.contract.FamilyRequest;
 import org.upyog.family.web.contract.FamilySearchCriteria;
 import org.upyog.family.web.contract.FamilySplitRequest;
-import org.upyog.family.web.contract.UserVehicleDetail;
+import org.upyog.family.web.contract.MemberVehicle;
 import org.upyog.family.web.contract.Workflow;
 import org.upyog.family.web.contract.workflow.State;
 import org.junit.jupiter.api.BeforeEach;
@@ -133,73 +133,34 @@ class FamilyServiceImplTest {
         assertEquals("FAM-2026-0001", result.getFamilyId());
         assertEquals("APP-2026-0001", result.getApplicationNo());
         assertEquals(FamilyStatus.ACTIVE, result.getStatus());
+        assertEquals(false, result.getMembers().get(0).getIsApproved());
         verify(kafkaProducer).push(eq("save-ug-family"), eq(request));
-        verify(userClient).syncMemberAssets(eq(family.getMembers()), eq("pg.citya"), eq(requestInfo));
     }
 
-    /**
-     * Fix for PR Comment #10:
-     * When members declare assets and sync to egov-user fails while failOnAssetSyncError is true (default),
-     * createFamily must throw CustomException and must NOT dispatch family creation to Kafka.
-     */
     @Test
-    @DisplayName("createFamily should throw CustomException and abort Kafka push when asset sync fails and failOnAssetSyncError is true")
-    void createFamily_MemberAssetSyncFailure_ThrowsException() {
-        when(idGenRepository.generateFamilyId(any(), eq("pg.citya"))).thenReturn("FAM-2026-0001");
-        when(idGenRepository.generateApplicationNo(any(), eq("pg.citya"))).thenReturn("APP-2026-0001");
-        when(configuration.getFailOnAssetSyncError()).thenReturn(true);
-
-        // Member declares a vehicle
-        family.getMembers().get(0).setVehicles(Collections.singletonList(
-                UserVehicleDetail.builder().vehicleNumber("KA01AB1234").build()
-        ));
-
-        // Asset sync fails
-        when(userClient.syncMemberAssets(anyList(), eq("pg.citya"), any())).thenReturn(false);
-
-        CustomException ex = assertThrows(CustomException.class, () -> familyService.createFamily(request));
-        assertEquals(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, ex.getCode());
-
-        // Verify Kafka producer is never called when sync fails with failOnAssetSyncError enabled
-        verify(kafkaProducer, never()).push(any(), any());
-    }
-
-    /**
-     * Fix for PR Comment #10:
-     * When members declare assets and sync succeeds, status should be recorded as SUCCESS and Kafka push occurs.
-     */
-    @Test
-    @DisplayName("createFamily should record SUCCESS status and push to Kafka when asset sync succeeds")
-    void createFamily_MemberAssetSyncSuccess_UpdatesStatus() {
+    @DisplayName("createFamily should persist member vehicles and assign identifiers properly")
+    void createFamily_WithMemberVehicles_Success() {
         when(idGenRepository.generateFamilyId(any(), eq("pg.citya"))).thenReturn("FAM-2026-0001");
         when(idGenRepository.generateApplicationNo(any(), eq("pg.citya"))).thenReturn("APP-2026-0001");
         when(configuration.getCreateFamilyTopic()).thenReturn("save-ug-family");
 
-        Map<String, CitizenProfile> profileMap = new HashMap<>();
-        profileMap.put("user-uuid-head", CitizenProfile.builder().name("Rajesh Sharma").build());
-        when(userClient.searchUsersByUuids(anyList(), any())).thenReturn(profileMap);
-
         family.getMembers().get(0).setVehicles(Collections.singletonList(
-                UserVehicleDetail.builder()
+                MemberVehicle.builder()
                         .vehicleNumber("KA01AB1234")
                         .fuelType("PETROL")
                         .category("4_WHEELER")
                         .build()
         ));
 
-        when(userClient.syncMemberAssets(anyList(), eq("pg.citya"), any())).thenReturn(true);
-
         Family result = familyService.createFamily(request);
 
         assertNotNull(result);
         verify(kafkaProducer).push(eq("save-ug-family"), eq(request));
-        verify(userClient).syncMemberAssets(argThat(members ->
-                members.get(0).getVehicles().get(0).getFuelType().equals("PETROL") &&
-                members.get(0).getVehicles().get(0).getCategory().equals("4_WHEELER")
-        ), eq("pg.citya"), any());
-        Map<String, Object> details = (Map<String, Object>) result.getAdditionalDetails();
-        assertNotNull(details);
-        assertEquals(FamilyConstants.STATUS_SUCCESS, details.get(FamilyConstants.KEY_MEMBER_ASSET_SYNC_STATUS));
+        MemberVehicle v = result.getMembers().get(0).getVehicles().get(0);
+        assertEquals("KA01AB1234", v.getVehicleNumber());
+        assertEquals("pg.citya", v.getTenantId());
+        assertEquals("FAM-2026-0001", v.getFamilyId());
+        assertEquals(false, result.getMembers().get(0).getIsApproved());
     }
 
     @Test
@@ -359,32 +320,22 @@ class FamilyServiceImplTest {
                 .relationshipWithHead("SON")
                 .isHead(false)
                 .active(true)
-                .vehicles(Collections.singletonList(UserVehicleDetail.builder().vehicleNumber("DL01XY9999").build()))
+                .vehicles(Collections.singletonList(MemberVehicle.builder().vehicleNumber("DL01XY9999").build()))
                 .build();
 
         family.setMembers(new ArrayList<>(Arrays.asList(updatedHead, updatedSon)));
-
-        when(userClient.syncMemberAssets(anyList(), eq("pg.citya"), any())).thenReturn(true);
+        when(configuration.getUpdateFamilyTopic()).thenReturn("update-ug-family");
 
         Family result = familyService.updateFamily(request);
 
         assertNotNull(result);
-        // Verify only the Son was passed to syncMemberAssets (Head was excluded because no assets were declared/modified)
-        verify(userClient).syncMemberAssets(
-                argThat(list -> list.size() == 1 && "user-uuid-son".equals(list.get(0).getUserUuid())),
-                eq("pg.citya"),
-                eq(requestInfo)
-        );
+        assertEquals(2, result.getMembers().size());
         verify(kafkaProducer).push(eq("update-ug-family"), any());
     }
 
-    /**
-     * Fix for PR Comment #11 (FamilyServiceImpl.java:338):
-     * Verifies that updateFamily completely skips asset synchronization when no members declare or modify assets.
-     */
     @Test
-    @DisplayName("updateFamily should skip asset synchronization when no members have declared assets")
-    void updateFamily_SkipsSyncWhenNoMemberAssetsModified() {
+    @DisplayName("updateFamily should update category without modifying operational status")
+    void updateFamily_CategoryUpdate_Success() {
         family.setFamilyId("FAM-2026-0001");
         family.setCategory("OBC");
         family.setAuditDetails(AuditDetails.builder().createdBy("sys").createdTime(100L).lastModifiedTime(100L).build());
@@ -409,21 +360,15 @@ class FamilyServiceImplTest {
 
         assertNotNull(result);
         assertEquals("OBC", result.getCategory());
-        // Verify syncMemberAssets was NEVER called because no members declared assets
-        verify(userClient, never()).syncMemberAssets(anyList(), any(), any());
         verify(kafkaProducer).push(eq("update-ug-family"), any());
     }
 
-    /**
-     * Fix for PR Comment #10 & #11:
-     * When a modified member's asset sync fails and failOnAssetSyncError is true, updateFamily must throw CustomException
-     * and must NOT dispatch family update to Kafka persister.
-     */
     @Test
-    @DisplayName("updateFamily should throw CustomException and abort Kafka push when modified member asset sync fails")
-    void updateFamily_ThrowsExceptionWhenModifiedAssetSyncFails() {
+    @DisplayName("updateFamily with workflow APPROVE action should approve all active members")
+    void updateFamily_ApproveAction_SetsMembersApproved() {
         family.setFamilyId("FAM-2026-0001");
         family.setAuditDetails(AuditDetails.builder().createdBy("sys").createdTime(100L).lastModifiedTime(100L).build());
+        family.setWorkflow(Workflow.builder().action(FamilyConstants.ACTION_APPROVE).build());
 
         Family existingFamily = Family.builder()
                 .familyId("FAM-2026-0001")
@@ -431,30 +376,23 @@ class FamilyServiceImplTest {
                 .headUserUuid("user-uuid-head")
                 .status(FamilyStatus.ACTIVE)
                 .members(new ArrayList<>(Arrays.asList(
-                        FamilyMember.builder().userUuid("user-uuid-head").relationshipWithHead("HEAD").isHead(true).active(true).build(),
-                        FamilyMember.builder().userUuid("user-uuid-son").relationshipWithHead("SON").isHead(false).active(true).build()
+                        FamilyMember.builder().userUuid("user-uuid-head").relationshipWithHead("HEAD").isHead(true).active(true).isApproved(false).build(),
+                        FamilyMember.builder().userUuid("user-uuid-son").relationshipWithHead("SON").isHead(false).active(true).isApproved(false).build()
                 )))
                 .auditDetails(AuditDetails.builder().createdBy("sys").createdTime(100L).lastModifiedTime(100L).build())
                 .build();
 
         when(familyRepository.search(any())).thenReturn(Collections.singletonList(existingFamily));
-        when(configuration.getFailOnAssetSyncError()).thenReturn(true);
+        when(configuration.getUpdateFamilyTopic()).thenReturn("update-ug-family");
+        when(workflowService.updateWorkflowStatus(any())).thenReturn(State.builder().applicationStatus("APPROVED").build());
 
-        FamilyMember updatedSon = FamilyMember.builder()
-                .userUuid("user-uuid-son")
-                .relationshipWithHead("SON")
-                .isHead(false)
-                .active(true)
-                .vehicles(Collections.singletonList(UserVehicleDetail.builder().vehicleNumber("DL01XY9999").build()))
-                .build();
-        family.setMembers(new ArrayList<>(Collections.singletonList(updatedSon)));
+        Family result = familyService.updateFamily(request);
 
-        when(userClient.syncMemberAssets(anyList(), eq("pg.citya"), any())).thenReturn(false);
-
-        CustomException ex = assertThrows(CustomException.class, () -> familyService.updateFamily(request));
-        assertEquals(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, ex.getCode());
-
-        verify(kafkaProducer, never()).push(any(), any());
+        assertNotNull(result);
+        for (FamilyMember m : result.getMembers()) {
+            assertEquals(true, m.getIsApproved());
+        }
+        verify(kafkaProducer).push(eq("update-ug-family"), any());
     }
 
     @Test

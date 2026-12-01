@@ -14,7 +14,8 @@ import java.math.BigDecimal;
  * Income and employment declaration model for a family member in UPYOG.
  *
  * <p>Encapsulates annual income figures, fiscal identity proofs (PAN, GSTIN),
- * third-party digital verifications (DigiLocker, GSTN), and salary documentation.</p>
+ * third-party digital verifications (DigiLocker, GSTN), and salary documentation
+ * stored in {@code ug_family_document}.</p>
  *
  * @author UPYOG Team
  * @since 1.0.0
@@ -24,13 +25,25 @@ import java.math.BigDecimal;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class UserIncomeDetail {
+public class MemberIncome {
 
     /**
      * Unique internal UUID primary key for the income record.
      */
     @JsonProperty("id")
     private String id;
+
+    /**
+     * Business identifier of the parent family unit (e.g. {@code FAM-2026-0001}).
+     */
+    @JsonProperty("familyId")
+    private String familyId;
+
+    /**
+     * Business identifier of the declaring family member (e.g. {@code FAM-MBR-2026-000001}).
+     */
+    @JsonProperty("memberId")
+    private String memberId;
 
     /**
      * Citizen {@code uuid} of the family member declaring income.
@@ -51,13 +64,13 @@ public class UserIncomeDetail {
     private String occupation;
 
     /**
-     * Declared annual household or individual income amount.
+     * Declared annual individual income amount.
      */
     @JsonProperty("annualIncome")
     private BigDecimal annualIncome;
 
     /**
-     * Tax identity document type: {@code PAN}, {@code GSTIN}, etc.
+     * Tax identity document type: {@code PAN}, {@code TAN}, {@code GSTIN}.
      */
     @JsonProperty("identifierType")
     private String identifierType;
@@ -75,30 +88,36 @@ public class UserIncomeDetail {
     private Boolean isVerified;
 
     /**
-     * Verification provider: {@code DIGILOCKER}, {@code GSTN}, {@code INCOME_TAX_PORTAL}, etc.
+     * Verification provider: {@code DIGILOCKER}, {@code GSTN}, {@code INCOME_TAX_PORTAL}, {@code MANUAL}.
      */
     @JsonProperty("verificationSource")
     private String verificationSource;
 
     /**
-     * Flag indicating whether identity or OTP verification was successfully completed with verification source.
+     * Epoch millisecond timestamp when income verification occurred.
      */
-    @JsonProperty("otpVerified")
-    private Boolean otpVerified;
+    @JsonProperty("verificationDate")
+    private Long verificationDate;
 
     /**
-     * Attached salary slip or employer certificate proof.
+     * Attached salary slip or employer certificate stored in {@code ug_family_document}.
      */
     @Valid
     @JsonProperty("salaryProofDocument")
-    private UserDocument salaryProofDocument;
+    private FamilyDocument salaryProofDocument;
 
     /**
-     * Attached PAN card, GST registration certificate, or tax assessment proof.
+     * Attached PAN card, GST registration certificate, or tax assessment stored in {@code ug_family_document}.
      */
     @Valid
     @JsonProperty("taxProofDocument")
-    private UserDocument taxProofDocument;
+    private FamilyDocument taxProofDocument;
+
+    /**
+     * Lifecycle operational status (e.g. {@code ACTIVE}, {@code INACTIVE}).
+     */
+    @JsonProperty("status")
+    private String status;
 
     /**
      * Dynamic JSON metadata for employer details or industry sub-categories.

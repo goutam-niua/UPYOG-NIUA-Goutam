@@ -12,6 +12,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.upyog.family.domain.model.FamilyStatus;
 import org.upyog.family.domain.service.master.FamilyMasterDataService;
+import org.upyog.family.domain.service.property.UrbanPropertyConsentValidator;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.FileStoreClient;
 import org.upyog.family.persistence.repository.RequesterDxClient;
@@ -23,9 +24,9 @@ import org.upyog.family.web.contract.JoinFamilyRequest;
 import org.upyog.family.web.contract.RuralPropertyDetail;
 import org.upyog.family.web.contract.UrbanPropertyDetail;
 import org.upyog.family.web.contract.UserDocument;
-import org.upyog.family.web.contract.UserIncomeDetail;
-import org.upyog.family.web.contract.UserProperty;
-import org.upyog.family.web.contract.UserVehicleDetail;
+import org.upyog.family.web.contract.MemberIncome;
+import org.upyog.family.web.contract.MemberProperty;
+import org.upyog.family.web.contract.MemberVehicle;
 
 import java.math.BigDecimal;
 import java.util.Collections;
@@ -53,6 +54,9 @@ class JoinFamilyValidatorTest {
 
     @Mock
     private UserClient userClient;
+
+    @Mock
+    private UrbanPropertyConsentValidator urbanPropertyConsentValidator;
 
     @Mock
     private FileStoreClient fileStoreClient;
@@ -133,7 +137,7 @@ class JoinFamilyValidatorTest {
     @Test
     @DisplayName("Should pass when citizen joins declaring valid properties, income, vehicles, and citizenDetails")
     void validate_WithValidAssets_Success() {
-        UserProperty urbanProp = UserProperty.builder()
+        MemberProperty urbanProp = MemberProperty.builder()
                 .localityType(FamilyConstants.LOCALITY_TYPE_URBAN)
                 .ownershipType("INDIVIDUAL")
                 .consentToken("CONSENT-VERIFIED-12345")
@@ -143,12 +147,12 @@ class JoinFamilyValidatorTest {
                         .build())
                 .build();
 
-        UserIncomeDetail income = UserIncomeDetail.builder()
+        MemberIncome income = MemberIncome.builder()
                 .occupation("SALARIED_PRIVATE")
                 .annualIncome(BigDecimal.valueOf(500000))
                 .build();
 
-        UserVehicleDetail vehicle = UserVehicleDetail.builder()
+        MemberVehicle vehicle = MemberVehicle.builder()
                 .vehicleNumber("PB-02-AB-1234")
                 .build();
 
@@ -170,7 +174,7 @@ class JoinFamilyValidatorTest {
                 .build();
 
         when(familyRepository.findActiveFamilyIdsByMemberUuid("applicant-uuid-5")).thenReturn(Collections.emptyList());
-        when(userClient.validatePropertyConsentToken(eq("PG-PT-2026-0012"), eq("CONSENT-VERIFIED-12345"), any())).thenReturn(true);
+        when(urbanPropertyConsentValidator.validatePropertyConsentToken(eq("PG-PT-2026-0012"), eq("CONSENT-VERIFIED-12345"))).thenReturn(true);
 
         assertDoesNotThrow(() -> validator.validate(request, activeFamily));
         verify(masterDataService).validateCategory(any(), eq("pg.citya"), eq("GENERAL"));
@@ -181,7 +185,7 @@ class JoinFamilyValidatorTest {
     @Test
     @DisplayName("Should throw exception when rural property lacks Gram Panchayat or Village Name")
     void validate_RuralProperty_MissingGramPanchayat_ThrowsException() {
-        UserProperty ruralProp = UserProperty.builder()
+        MemberProperty ruralProp = MemberProperty.builder()
                 .localityType(FamilyConstants.LOCALITY_TYPE_RURAL)
                 .ownershipType("INDIVIDUAL")
                 .ruralPropertyDetail(RuralPropertyDetail.builder()
@@ -209,7 +213,7 @@ class JoinFamilyValidatorTest {
     @Test
     @DisplayName("Should throw exception when urban property lacks UPYOG Property Tax assessment ID")
     void validate_UrbanProperty_MissingUpyogPropertyId_ThrowsException() {
-        UserProperty urbanProp = UserProperty.builder()
+        MemberProperty urbanProp = MemberProperty.builder()
                 .localityType(FamilyConstants.LOCALITY_TYPE_URBAN)
                 .ownershipType("INDIVIDUAL")
                 .urbanPropertyDetail(UrbanPropertyDetail.builder()
@@ -236,7 +240,7 @@ class JoinFamilyValidatorTest {
     @Test
     @DisplayName("Should throw exception when vehicle lacks vehicleNumber")
     void validate_Vehicle_MissingVehicleNumber_ThrowsException() {
-        UserVehicleDetail vehicle = UserVehicleDetail.builder()
+        MemberVehicle vehicle = MemberVehicle.builder()
                 .vehicleNumber("")
                 .build();
 
@@ -310,7 +314,7 @@ class JoinFamilyValidatorTest {
     @Test
     @DisplayName("Should throw exception when declared annual income is negative")
     void validate_NegativeAnnualIncome_ThrowsException() {
-        UserIncomeDetail income = UserIncomeDetail.builder()
+        MemberIncome income = MemberIncome.builder()
                 .annualIncome(BigDecimal.valueOf(-1000))
                 .build();
 
@@ -369,7 +373,7 @@ class JoinFamilyValidatorTest {
     @Test
     @DisplayName("Should throw exception when property ownershipType is missing")
     void validate_Property_MissingOwnershipType_ThrowsException() {
-        UserProperty prop = UserProperty.builder()
+        MemberProperty prop = MemberProperty.builder()
                 .localityType(FamilyConstants.LOCALITY_TYPE_URBAN)
                 .ownershipType(null)
                 .build();
@@ -396,7 +400,7 @@ class JoinFamilyValidatorTest {
     @Test
     @DisplayName("Should throw exception when property ownershipType is invalid (e.g. INSTITUTION)")
     void validate_Property_InvalidOwnershipType_ThrowsException() {
-        UserProperty prop = UserProperty.builder()
+        MemberProperty prop = MemberProperty.builder()
                 .localityType(FamilyConstants.LOCALITY_TYPE_URBAN)
                 .ownershipType("INSTITUTION")
                 .build();

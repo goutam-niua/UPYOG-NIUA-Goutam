@@ -32,7 +32,6 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li>Verifies the returned gateway masked Aadhaar against the member's Aadhaar reference.</li>
  *   <li>Never allows fallbacks on HTTP or serialization exceptions.</li>
  * </ul>
- * </p>
  *
  * @author UPYOG Team
  * @since 1.0.0

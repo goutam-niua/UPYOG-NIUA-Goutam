@@ -30,10 +30,16 @@ public class RuralPropertyDetail {
     private String id;
 
     /**
-     * Foreign key reference linking to the parent {@link UserProperty#propertyId}.
+     * Foreign key reference linking to the parent {@link MemberProperty#propertyId}.
      */
     @JsonProperty("propertyId")
     private String propertyId;
+
+    /**
+     * Target tenant identifier.
+     */
+    @JsonProperty("tenantId")
+    private String tenantId;
 
     /**
      * Local Gram Panchayat governing authority (e.g. {@code Rampur GP}).
@@ -76,4 +82,10 @@ public class RuralPropertyDetail {
      */
     @JsonProperty("surveyNumber")
     private String surveyNumber;
+
+    /**
+     * Standard UPYOG audit metadata tracking creation and modification actor UUIDs and timestamps.
+     */
+    @JsonProperty("auditDetails")
+    private AuditDetails auditDetails;
 }

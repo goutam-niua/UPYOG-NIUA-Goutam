@@ -10,6 +10,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.upyog.family.domain.model.FamilyStatus;
 import org.upyog.family.domain.service.master.FamilyMasterDataService;
+import org.upyog.family.domain.service.property.UrbanPropertyConsentValidator;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.FileStoreClient;
 import org.upyog.family.persistence.repository.RequesterDxClient;
@@ -21,9 +22,9 @@ import org.upyog.family.web.contract.Family;
 import org.upyog.family.web.contract.FamilyMember;
 import org.upyog.family.web.contract.UrbanPropertyDetail;
 import org.upyog.family.web.contract.UserDocument;
-import org.upyog.family.web.contract.UserIncomeDetail;
-import org.upyog.family.web.contract.UserProperty;
-import org.upyog.family.web.contract.UserVehicleDetail;
+import org.upyog.family.web.contract.MemberIncome;
+import org.upyog.family.web.contract.MemberProperty;
+import org.upyog.family.web.contract.MemberVehicle;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -54,6 +55,9 @@ class AddMemberValidatorTest {
 
     @Mock
     private UserClient userClient;
+
+    @Mock
+    private UrbanPropertyConsentValidator urbanPropertyConsentValidator;
 
     @Mock
     private FileStoreClient fileStoreClient;
@@ -159,7 +163,7 @@ class AddMemberValidatorTest {
     @Test
     @DisplayName("Should pass when adding member with valid 3NF assets and citizen details")
     void validate_WithValidAssets_Success() {
-        UserProperty urbanProp = UserProperty.builder()
+        MemberProperty urbanProp = MemberProperty.builder()
                 .localityType(FamilyConstants.LOCALITY_TYPE_URBAN)
                 .ownershipType("INDIVIDUAL")
                 .consentToken("CONSENT-VERIFIED-12345")
@@ -169,12 +173,12 @@ class AddMemberValidatorTest {
                         .build())
                 .build();
 
-        UserIncomeDetail income = UserIncomeDetail.builder()
+        MemberIncome income = MemberIncome.builder()
                 .occupation("SALARIED_PRIVATE")
                 .annualIncome(BigDecimal.valueOf(600000))
                 .build();
 
-        UserVehicleDetail vehicle = UserVehicleDetail.builder()
+        MemberVehicle vehicle = MemberVehicle.builder()
                 .vehicleNumber("DL-01-AB-1234")
                 .build();
 
@@ -189,7 +193,7 @@ class AddMemberValidatorTest {
 
         when(familyRepository.findActiveFamilyIdsByMemberUuid("member-uuid-2")).thenReturn(Collections.emptyList());
         when(requesterDxClient.verifyConsentToken(eq("CONSENT-VERIFIED-12345"), eq("member-uuid-2"), eq("FAM-2026-0001"), eq("pg.citya"), any())).thenReturn(true);
-        when(userClient.validatePropertyConsentToken(eq("PG-PT-2026-0099"), eq("CONSENT-VERIFIED-12345"), any())).thenReturn(true);
+        when(urbanPropertyConsentValidator.validatePropertyConsentToken(eq("PG-PT-2026-0099"), eq("CONSENT-VERIFIED-12345"))).thenReturn(true);
 
         assertDoesNotThrow(() -> validator.validate(validRequest, activeFamily));
         verify(masterDataService).validateCategory(any(), eq("pg.citya"), eq("OBC"));
@@ -200,7 +204,7 @@ class AddMemberValidatorTest {
     @Test
     @DisplayName("Should throw exception when added member property lacks ownershipType")
     void validate_PropertyMissingOwnershipType_ThrowsException() {
-        UserProperty prop = UserProperty.builder()
+        MemberProperty prop = MemberProperty.builder()
                 .localityType(FamilyConstants.LOCALITY_TYPE_URBAN)
                 .ownershipType(null)
                 .build();
@@ -220,7 +224,7 @@ class AddMemberValidatorTest {
     @Test
     @DisplayName("Should throw exception when added member property has invalid ownershipType")
     void validate_PropertyInvalidOwnershipType_ThrowsException() {
-        UserProperty prop = UserProperty.builder()
+        MemberProperty prop = MemberProperty.builder()
                 .localityType(FamilyConstants.LOCALITY_TYPE_URBAN)
                 .ownershipType("INSTITUTION")
                 .build();
@@ -240,7 +244,7 @@ class AddMemberValidatorTest {
     @Test
     @DisplayName("Should throw exception when added member has negative annual income")
     void validate_NegativeAnnualIncome_ThrowsException() {
-        UserIncomeDetail income = UserIncomeDetail.builder()
+        MemberIncome income = MemberIncome.builder()
                 .annualIncome(BigDecimal.valueOf(-500))
                 .build();
 
@@ -256,7 +260,7 @@ class AddMemberValidatorTest {
     @Test
     @DisplayName("Should throw exception when added member vehicle lacks vehicleNumber")
     void validate_VehicleMissingVehicleNumber_ThrowsException() {
-        UserVehicleDetail vehicle = UserVehicleDetail.builder()
+        MemberVehicle vehicle = MemberVehicle.builder()
                 .vehicleNumber("")
                 .build();
 
@@ -291,7 +295,7 @@ class AddMemberValidatorTest {
     @Test
     @DisplayName("Should successfully validate when assets are declared at root level of AddMemberRequest")
     void validate_RootLevelAssets_Success() {
-        UserProperty rootProp = UserProperty.builder()
+        MemberProperty rootProp = MemberProperty.builder()
                 .localityType(FamilyConstants.LOCALITY_TYPE_URBAN)
                 .ownershipType("INDIVIDUAL")
                 .consentToken("CONSENT-VERIFIED-12345")
@@ -301,12 +305,12 @@ class AddMemberValidatorTest {
                         .build())
                 .build();
 
-        UserIncomeDetail rootIncome = UserIncomeDetail.builder()
+        MemberIncome rootIncome = MemberIncome.builder()
                 .annualIncome(BigDecimal.valueOf(500000))
                 .occupation("SALARIED")
                 .build();
 
-        UserVehicleDetail rootVehicle = UserVehicleDetail.builder()
+        MemberVehicle rootVehicle = MemberVehicle.builder()
                 .vehicleNumber("CH01AB1234")
                 .build();
 
@@ -329,7 +333,7 @@ class AddMemberValidatorTest {
 
         when(familyRepository.findActiveFamilyIdsByMemberUuid("member-uuid-2")).thenReturn(Collections.emptyList());
         when(requesterDxClient.verifyConsentToken(eq("CONSENT-VERIFIED-12345"), eq("member-uuid-2"), eq("FAM-2026-0001"), eq("pg.citya"), any())).thenReturn(true);
-        when(userClient.validatePropertyConsentToken(eq("UPYOG-PROP-12345"), eq("CONSENT-VERIFIED-12345"), any())).thenReturn(true);
+        when(urbanPropertyConsentValidator.validatePropertyConsentToken(eq("UPYOG-PROP-12345"), eq("CONSENT-VERIFIED-12345"))).thenReturn(true);
 
         assertDoesNotThrow(() -> validator.validate(rootPayloadRequest, activeFamily));
         assertNotNull(rootPayloadRequest.getMember());

@@ -12,7 +12,7 @@ import lombok.Setter;
  * Vehicle asset declaration model for a family member in UPYOG.
  *
  * <p>Encapsulates motor vehicle registration numbers, validation with national VAHAN registry,
- * vehicle class classifications, and Registration Certificate (RC) proofs.</p>
+ * vehicle class classifications, and Registration Certificate (RC) proofs stored in {@code ug_family_document}.</p>
  *
  * @author UPYOG Team
  * @since 1.0.0
@@ -22,13 +22,25 @@ import lombok.Setter;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class UserVehicleDetail {
+public class MemberVehicle {
 
     /**
      * Unique internal UUID primary key for the vehicle record.
      */
     @JsonProperty("id")
     private String id;
+
+    /**
+     * Business identifier of the parent family unit (e.g. {@code FAM-2026-0001}).
+     */
+    @JsonProperty("familyId")
+    private String familyId;
+
+    /**
+     * Business identifier of the declaring family member (e.g. {@code FAM-MBR-2026-000001}).
+     */
+    @JsonProperty("memberId")
+    private String memberId;
 
     /**
      * Citizen {@code uuid} of the family member owning the vehicle.
@@ -55,16 +67,22 @@ public class UserVehicleDetail {
     private String purchaseDate;
 
     /**
-     * Flag indicating whether the vehicle ownership is digitally authenticated against VAHAN.
+     * Flag indicating whether the vehicle ownership is digitally authenticated.
      */
     @JsonProperty("isVerified")
     private Boolean isVerified;
 
     /**
-     * Verification registry source: {@code VAHAN}, {@code TRANSPORT_DEPT}, or {@code MANUAL}.
+     * Verification registry source: {@code VAHAN}, {@code TRANSPORT_DEPT}, {@code MANUAL}.
      */
-    @JsonProperty("validationSource")
-    private String validationSource;
+    @JsonProperty("verificationSource")
+    private String verificationSource;
+
+    /**
+     * Epoch millisecond timestamp when vehicle verification occurred.
+     */
+    @JsonProperty("verificationDate")
+    private Long verificationDate;
 
     /**
      * Vehicle category code: {@code 2_WHEELER}, {@code 4_WHEELER}, {@code COMMERCIAL}, etc.
@@ -91,11 +109,17 @@ public class UserVehicleDetail {
     private String category;
 
     /**
-     * Attached Registration Certificate (RC) proof document.
+     * Attached Registration Certificate (RC) proof stored in {@code ug_family_document}.
      */
     @Valid
     @JsonProperty("rcDocument")
-    private UserDocument rcDocument;
+    private FamilyDocument rcDocument;
+
+    /**
+     * Lifecycle operational status (e.g. {@code ACTIVE}, {@code INACTIVE}).
+     */
+    @JsonProperty("status")
+    private String status;
 
     /**
      * Dynamic JSON metadata for insurance or fitness certificate attributes.

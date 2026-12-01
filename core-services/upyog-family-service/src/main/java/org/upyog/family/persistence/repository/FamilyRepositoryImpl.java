@@ -13,15 +13,27 @@ import org.upyog.family.web.contract.FamilyDocument;
 import org.upyog.family.web.contract.FamilyLineage;
 import org.upyog.family.web.contract.FamilyMember;
 import org.upyog.family.web.contract.FamilySearchCriteria;
+import org.upyog.family.web.contract.MemberIncome;
+import org.upyog.family.web.contract.MemberProperty;
+import org.upyog.family.web.contract.MemberVehicle;
+import org.upyog.family.web.contract.PropertyOwner;
+import org.upyog.family.web.contract.RuralPropertyDetail;
+import org.upyog.family.web.contract.UrbanPropertyDetail;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.sql.Date;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * JDBC-backed repository implementation persisting family entities to ug_ tables in UPYOG.
@@ -111,12 +123,14 @@ public class FamilyRepositoryImpl implements FamilyRepository {
 
                 jdbcTemplate.update(FamilyQueryBuilder.INSERT_MEMBER_SQL,
                         member.getId(),
+                        member.getMemberId(),
                         member.getFamilyId(),
                         member.getTenantId(),
                         member.getUserUuid(),
                         member.getRelationshipWithHead(),
                         Boolean.TRUE.equals(member.getIsHead()),
                         Boolean.TRUE.equals(member.getIsVerified()),
+                        Boolean.TRUE.equals(member.getIsApproved()),
                         member.getActive() != null ? member.getActive() : Boolean.TRUE,
                         member.getStatus() != null ? member.getStatus().name() : (Boolean.FALSE.equals(member.getActive()) ? FamilyConstants.STATUS_EXITED : FamilyConstants.STATUS_ACTIVE),
                         member.getExitReason() != null ? member.getExitReason().name() : null,
@@ -130,29 +144,6 @@ public class FamilyRepositoryImpl implements FamilyRepository {
                         member.getAuditDetails() != null ? member.getAuditDetails().getCreatedTime() : null,
                         member.getAuditDetails() != null ? member.getAuditDetails().getLastModifiedBy() : null,
                         member.getAuditDetails() != null ? member.getAuditDetails().getLastModifiedTime() : null
-                );
-            }
-        }
-
-        if (family.getDocuments() != null) {
-            for (FamilyDocument doc : family.getDocuments()) {
-                if (StringUtils.isBlank(doc.getId())) {
-                    doc.setId(UUID.randomUUID().toString());
-                }
-                doc.setFamilyId(family.getFamilyId());
-                doc.setTenantId(family.getTenantId());
-
-                jdbcTemplate.update(FamilyQueryBuilder.INSERT_DOC_SQL,
-                        doc.getId(),
-                        doc.getFamilyId(),
-                        doc.getTenantId(),
-                        doc.getDocumentType(),
-                        doc.getFilestoreId(),
-                        doc.getActive() != null ? doc.getActive() : Boolean.TRUE,
-                        doc.getAuditDetails() != null ? doc.getAuditDetails().getCreatedBy() : null,
-                        doc.getAuditDetails() != null ? doc.getAuditDetails().getCreatedTime() : null,
-                        doc.getAuditDetails() != null ? doc.getAuditDetails().getLastModifiedBy() : null,
-                        doc.getAuditDetails() != null ? doc.getAuditDetails().getLastModifiedTime() : null
                 );
             }
         }
@@ -195,10 +186,12 @@ public class FamilyRepositoryImpl implements FamilyRepository {
 
                 if (StringUtils.isNotBlank(member.getId()) && existsMember(member.getId())) {
                     jdbcTemplate.update(FamilyQueryBuilder.UPDATE_MEMBER_SQL,
+                            member.getMemberId(),
                             member.getUserUuid(),
                             member.getRelationshipWithHead(),
                             Boolean.TRUE.equals(member.getIsHead()),
                             Boolean.TRUE.equals(member.getIsVerified()),
+                            Boolean.TRUE.equals(member.getIsApproved()),
                             member.getActive() != null ? member.getActive() : Boolean.TRUE,
                             member.getStatus() != null ? member.getStatus().name() : (Boolean.FALSE.equals(member.getActive()) ? FamilyConstants.STATUS_EXITED : FamilyConstants.STATUS_ACTIVE),
                             member.getExitReason() != null ? member.getExitReason().name() : null,
@@ -221,12 +214,14 @@ public class FamilyRepositoryImpl implements FamilyRepository {
 
                     jdbcTemplate.update(FamilyQueryBuilder.INSERT_MEMBER_SQL,
                             member.getId(),
+                            member.getMemberId(),
                             member.getFamilyId(),
                             member.getTenantId(),
                             member.getUserUuid(),
                             member.getRelationshipWithHead(),
                             Boolean.TRUE.equals(member.getIsHead()),
                             Boolean.TRUE.equals(member.getIsVerified()),
+                            Boolean.TRUE.equals(member.getIsApproved()),
                             member.getActive() != null ? member.getActive() : Boolean.TRUE,
                             member.getStatus() != null ? member.getStatus().name() : (Boolean.FALSE.equals(member.getActive()) ? FamilyConstants.STATUS_EXITED : FamilyConstants.STATUS_ACTIVE),
                             member.getExitReason() != null ? member.getExitReason().name() : null,
@@ -240,38 +235,6 @@ public class FamilyRepositoryImpl implements FamilyRepository {
                             member.getAuditDetails() != null ? member.getAuditDetails().getCreatedTime() : null,
                             member.getAuditDetails() != null ? member.getAuditDetails().getLastModifiedBy() : null,
                             member.getAuditDetails() != null ? member.getAuditDetails().getLastModifiedTime() : null
-                    );
-                }
-            }
-        }
-
-        if (family.getDocuments() != null) {
-            for (FamilyDocument doc : family.getDocuments()) {
-                if (StringUtils.isNotBlank(doc.getId()) && existsDocument(doc.getId())) {
-                    jdbcTemplate.update(FamilyQueryBuilder.UPDATE_DOC_SQL,
-                            doc.getActive() != null ? doc.getActive() : Boolean.TRUE,
-                            doc.getAuditDetails() != null ? doc.getAuditDetails().getLastModifiedBy() : null,
-                            doc.getAuditDetails() != null ? doc.getAuditDetails().getLastModifiedTime() : null,
-                            doc.getId()
-                    );
-                } else {
-                    if (StringUtils.isBlank(doc.getId())) {
-                        doc.setId(UUID.randomUUID().toString());
-                    }
-                    doc.setFamilyId(family.getFamilyId());
-                    doc.setTenantId(family.getTenantId());
-
-                    jdbcTemplate.update(FamilyQueryBuilder.INSERT_DOC_SQL,
-                            doc.getId(),
-                            doc.getFamilyId(),
-                            doc.getTenantId(),
-                            doc.getDocumentType(),
-                            doc.getFilestoreId(),
-                            doc.getActive() != null ? doc.getActive() : Boolean.TRUE,
-                            doc.getAuditDetails() != null ? doc.getAuditDetails().getCreatedBy() : null,
-                            doc.getAuditDetails() != null ? doc.getAuditDetails().getCreatedTime() : null,
-                            doc.getAuditDetails() != null ? doc.getAuditDetails().getLastModifiedBy() : null,
-                            doc.getAuditDetails() != null ? doc.getAuditDetails().getLastModifiedTime() : null
                     );
                 }
             }
@@ -291,7 +254,9 @@ public class FamilyRepositoryImpl implements FamilyRepository {
         List<Object> preparedStmtList = new ArrayList<>();
         String sql = queryBuilder.getFamilySearchQuery(criteria, preparedStmtList);
         log.debug("[UPYOG-FAMILY-REPO] Executing search SQL: {} with params: {}", sql, preparedStmtList);
-        return jdbcTemplate.query(sql, preparedStmtList.toArray(), rowMapper);
+        List<Family> families = jdbcTemplate.query(sql, preparedStmtList.toArray(), rowMapper);
+        enrichFamilyAssets(families);
+        return families;
     }
 
     /**
@@ -385,14 +350,197 @@ public class FamilyRepositoryImpl implements FamilyRepository {
     }
 
     /**
-     * Checks if a document record exists in the ug_family_document database table.
+     * Enriches retrieved families and members with declared properties, vehicles, and income.
      *
-     * @param docId unique document record identifier
-     * @return true if the document row exists, false otherwise
+     * @param families list of family units
      */
-    private boolean existsDocument(String docId) {
-        Integer count = jdbcTemplate.queryForObject(FamilyQueryBuilder.EXISTS_DOC_SQL, Integer.class, docId);
-        return count != null && count > 0;
+    private void enrichFamilyAssets(List<Family> families) {
+        if (families == null || families.isEmpty()) {
+            return;
+        }
+
+        for (Family family : families) {
+            if (family.getMembers() == null || family.getMembers().isEmpty()) {
+                continue;
+            }
+
+            Map<String, FamilyMember> memberByMemberId = new HashMap<>();
+            Map<String, FamilyMember> memberByUserUuid = new HashMap<>();
+            for (FamilyMember m : family.getMembers()) {
+                if (StringUtils.isNotBlank(m.getMemberId())) {
+                    memberByMemberId.put(m.getMemberId(), m);
+                }
+                if (StringUtils.isNotBlank(m.getUserUuid())) {
+                    memberByUserUuid.put(m.getUserUuid(), m);
+                }
+            }
+
+            // 1. Fetch and attach Properties
+            try {
+                List<MemberProperty> properties = jdbcTemplate.query(
+                        FamilyQueryBuilder.SELECT_PROPERTIES_BY_FAMILY_ID_SQL,
+                        (rs, rowNum) -> {
+                            UrbanPropertyDetail urban = null;
+                            if (StringUtils.isNotBlank(rs.getString("u_upyog_property_id"))) {
+                                urban = UrbanPropertyDetail.builder()
+                                        .propertyId(rs.getString("p_id"))
+                                        .upyogPropertyId(rs.getString("u_upyog_property_id"))
+                                        .propertyTaxAmount(rs.getBigDecimal("u_property_tax_amount"))
+                                        .urbanAddress(rs.getString("u_urban_address"))
+                                        .build();
+                            }
+
+                            RuralPropertyDetail rural = null;
+                            if (StringUtils.isNotBlank(rs.getString("r_gram_panchayat"))) {
+                                rural = RuralPropertyDetail.builder()
+                                        .propertyId(rs.getString("p_id"))
+                                        .gramPanchayat(rs.getString("r_gram_panchayat"))
+                                        .villageName(rs.getString("r_village_name"))
+                                        .wardNumber(rs.getString("r_ward_number"))
+                                        .propertyAddress(rs.getString("r_property_address"))
+                                        .propertyType(rs.getString("r_property_type"))
+                                        .propertyUsage(rs.getString("r_property_usage"))
+                                        .surveyNumber(rs.getString("r_survey_number"))
+                                        .build();
+                            }
+
+                            return MemberProperty.builder()
+                                    .id(rs.getString("p_id"))
+                                    .familyId(rs.getString("p_family_id"))
+                                    .memberId(rs.getString("p_member_id"))
+                                    .userUuid(rs.getString("p_user_uuid"))
+                                    .tenantId(rs.getString("p_tenant_id"))
+                                    .localityType(rs.getString("p_locality_type"))
+                                    .ownershipType(rs.getString("p_ownership_type"))
+                                    .declarationConfirmed(rs.getBoolean("p_declaration_confirmed"))
+                                    .isVerified(rs.getBoolean("p_is_verified"))
+                                    .verificationSource(rs.getString("p_verification_source"))
+                                    .verificationDate(rs.getObject("p_verification_date") != null ? rs.getLong("p_verification_date") : null)
+                                    .urbanPropertyDetail(urban)
+                                    .ruralPropertyDetail(rural)
+                                    .owners(new ArrayList<>())
+                                    .status(rs.getString("p_status"))
+                                    .build();
+                        },
+                        family.getFamilyId()
+                );
+
+                for (MemberProperty prop : properties) {
+                    // Fetch owners
+                    List<PropertyOwner> owners = jdbcTemplate.query(
+                            FamilyQueryBuilder.SELECT_PROPERTY_OWNERS_BY_PROPERTY_ID_SQL,
+                            (rs, rowNum) -> PropertyOwner.builder()
+                                    .id(rs.getString("id"))
+                                    .propertyId(rs.getString("property_id"))
+                                    .tenantId(rs.getString("tenant_id"))
+                                    .ownerType(rs.getString("owner_type"))
+                                    .userUuid(rs.getString("user_uuid"))
+                                    .active(rs.getBoolean("active"))
+                                    .build(),
+                            prop.getId()
+                    );
+                    prop.setOwners(owners);
+
+                    // Attach property to matching member
+                    FamilyMember targetMember = null;
+                    if (StringUtils.isNotBlank(prop.getMemberId())) {
+                        targetMember = memberByMemberId.get(prop.getMemberId());
+                    }
+                    if (targetMember == null && StringUtils.isNotBlank(prop.getUserUuid())) {
+                        targetMember = memberByUserUuid.get(prop.getUserUuid());
+                    }
+                    if (targetMember != null) {
+                        if (targetMember.getProperties() == null) {
+                            targetMember.setProperties(new ArrayList<>());
+                        }
+                        targetMember.getProperties().add(prop);
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("[UPYOG-FAMILY-REPO] Failed to enrich properties for family {}: {}", family.getFamilyId(), e.getMessage());
+            }
+
+            // 2. Fetch and attach Income
+            try {
+                List<MemberIncome> incomes = jdbcTemplate.query(
+                        FamilyQueryBuilder.SELECT_INCOME_BY_FAMILY_ID_SQL,
+                        (rs, rowNum) -> MemberIncome.builder()
+                                .id(rs.getString("id"))
+                                .familyId(rs.getString("family_id"))
+                                .memberId(rs.getString("member_id"))
+                                .userUuid(rs.getString("user_uuid"))
+                                .tenantId(rs.getString("tenant_id"))
+                                .occupation(rs.getString("occupation"))
+                                .annualIncome(rs.getBigDecimal("annual_income"))
+                                .identifierType(rs.getString("identifier_type"))
+                                .identifierValue(rs.getString("identifier_value"))
+                                .isVerified(rs.getBoolean("is_verified"))
+                                .verificationSource(rs.getString("verification_source"))
+                                .verificationDate(rs.getObject("verification_date") != null ? rs.getLong("verification_date") : null)
+                                .status(rs.getString("status"))
+                                .build(),
+                        family.getFamilyId()
+                );
+
+                for (MemberIncome inc : incomes) {
+                    FamilyMember targetMember = null;
+                    if (StringUtils.isNotBlank(inc.getMemberId())) {
+                        targetMember = memberByMemberId.get(inc.getMemberId());
+                    }
+                    if (targetMember == null && StringUtils.isNotBlank(inc.getUserUuid())) {
+                        targetMember = memberByUserUuid.get(inc.getUserUuid());
+                    }
+                    if (targetMember != null) {
+                        targetMember.setIncome(inc);
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("[UPYOG-FAMILY-REPO] Failed to enrich income for family {}: {}", family.getFamilyId(), e.getMessage());
+            }
+
+            // 3. Fetch and attach Vehicles
+            try {
+                List<MemberVehicle> vehicles = jdbcTemplate.query(
+                        FamilyQueryBuilder.SELECT_VEHICLES_BY_FAMILY_ID_SQL,
+                        (rs, rowNum) -> MemberVehicle.builder()
+                                .id(rs.getString("id"))
+                                .familyId(rs.getString("family_id"))
+                                .memberId(rs.getString("member_id"))
+                                .userUuid(rs.getString("user_uuid"))
+                                .tenantId(rs.getString("tenant_id"))
+                                .vehicleNumber(rs.getString("vehicle_number"))
+                                .purchaseDate(rs.getString("purchase_date"))
+                                .isVerified(rs.getBoolean("is_verified"))
+                                .verificationSource(rs.getString("verification_source"))
+                                .verificationDate(rs.getObject("verification_date") != null ? rs.getLong("verification_date") : null)
+                                .vehicleType(rs.getString("vehicle_type"))
+                                .makerModel(rs.getString("maker_model"))
+                                .fuelType(rs.getString("fuel_type"))
+                                .category(rs.getString("category"))
+                                .status(rs.getString("status"))
+                                .build(),
+                        family.getFamilyId()
+                );
+
+                for (MemberVehicle v : vehicles) {
+                    FamilyMember targetMember = null;
+                    if (StringUtils.isNotBlank(v.getMemberId())) {
+                        targetMember = memberByMemberId.get(v.getMemberId());
+                    }
+                    if (targetMember == null && StringUtils.isNotBlank(v.getUserUuid())) {
+                        targetMember = memberByUserUuid.get(v.getUserUuid());
+                    }
+                    if (targetMember != null) {
+                        if (targetMember.getVehicles() == null) {
+                            targetMember.setVehicles(new ArrayList<>());
+                        }
+                        targetMember.getVehicles().add(v);
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("[UPYOG-FAMILY-REPO] Failed to enrich vehicles for family {}: {}", family.getFamilyId(), e.getMessage());
+            }
+        }
     }
 
     /**

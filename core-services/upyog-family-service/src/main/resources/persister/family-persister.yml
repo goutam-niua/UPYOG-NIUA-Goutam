@@ -2,7 +2,7 @@ serviceMaps:
   serviceName: upyog-family-service
   mappings:
     - version: 1.0.0
-      description: Persists newly registered Family aggregate into ug_family and ug_family_member tables in UPYOG
+      description: Persists newly registered Family aggregate into ug_family, ug_family_member, ug_family_document and member asset tables in UPYOG
       fromTopic: save-ug-family
       isTransaction: true
       queryMaps:
@@ -36,16 +36,18 @@ serviceMaps:
           jsonMaps:
             - jsonPath: $.Family.familyId
 
-        - query: INSERT INTO ug_family_member (id, family_id, tenant_id, user_uuid, relationship_with_head, is_head, is_verified, active, status, exit_reason, exit_date, consent_token, consent_date, effective_from, effective_to, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING;
+        - query: INSERT INTO ug_family_member (id, member_id, family_id, tenant_id, user_uuid, relationship_with_head, is_head, is_verified, is_approved, active, status, exit_reason, exit_date, consent_token, consent_date, effective_from, effective_to, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING;
           basePath: Family.members.*
           jsonMaps:
             - jsonPath: $.Family.members.*.id
+            - jsonPath: $.Family.members.*.memberId
             - jsonPath: $.Family.members.*.familyId
             - jsonPath: $.Family.members.*.tenantId
             - jsonPath: $.Family.members.*.userUuid
             - jsonPath: $.Family.members.*.relationshipWithHead
             - jsonPath: $.Family.members.*.isHead
             - jsonPath: $.Family.members.*.isVerified
+            - jsonPath: $.Family.members.*.isApproved
             - jsonPath: $.Family.members.*.active
             - jsonPath: $.Family.members.*.status
             - jsonPath: $.Family.members.*.exitReason
@@ -62,8 +64,155 @@ serviceMaps:
             - jsonPath: $.Family.members.*.auditDetails.lastModifiedBy
             - jsonPath: $.Family.members.*.auditDetails.lastModifiedTime
 
+        - query: INSERT INTO ug_family_document (id, family_id, tenant_id, user_uuid, member_id, document_type, document_uid, file_store_id, file_name, reference_type, reference_id, active, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING;
+          basePath: Family.documents.*
+          jsonMaps:
+            - jsonPath: $.Family.documents.*.id
+            - jsonPath: $.Family.documents.*.familyId
+            - jsonPath: $.Family.documents.*.tenantId
+            - jsonPath: $.Family.documents.*.userUuid
+            - jsonPath: $.Family.documents.*.memberId
+            - jsonPath: $.Family.documents.*.documentType
+            - jsonPath: $.Family.documents.*.documentUid
+            - jsonPath: $.Family.documents.*.fileStoreId
+            - jsonPath: $.Family.documents.*.fileName
+            - jsonPath: $.Family.documents.*.referenceType
+            - jsonPath: $.Family.documents.*.referenceId
+            - jsonPath: $.Family.documents.*.active
+            - jsonPath: $.Family.documents.*.additionalDetails
+              type: JSON
+              dbType: JSONB
+            - jsonPath: $.Family.documents.*.auditDetails.createdBy
+            - jsonPath: $.Family.documents.*.auditDetails.createdTime
+            - jsonPath: $.Family.documents.*.auditDetails.lastModifiedBy
+            - jsonPath: $.Family.documents.*.auditDetails.lastModifiedTime
+
+        - query: INSERT INTO ug_family_member_property (id, family_id, member_id, user_uuid, tenant_id, locality_type, ownership_type, declaration_confirmed, is_verified, verification_source, verification_date, document_id, status, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING;
+          basePath: Family.members.*.properties.*
+          jsonMaps:
+            - jsonPath: $.Family.members.*.properties.*.id
+            - jsonPath: $.Family.members.*.properties.*.familyId
+            - jsonPath: $.Family.members.*.properties.*.memberId
+            - jsonPath: $.Family.members.*.properties.*.userUuid
+            - jsonPath: $.Family.members.*.properties.*.tenantId
+            - jsonPath: $.Family.members.*.properties.*.localityType
+            - jsonPath: $.Family.members.*.properties.*.ownershipType
+            - jsonPath: $.Family.members.*.properties.*.declarationConfirmed
+            - jsonPath: $.Family.members.*.properties.*.isVerified
+            - jsonPath: $.Family.members.*.properties.*.verificationSource
+            - jsonPath: $.Family.members.*.properties.*.verificationDate
+            - jsonPath: $.Family.members.*.properties.*.document.id
+            - jsonPath: $.Family.members.*.properties.*.status
+            - jsonPath: $.Family.members.*.properties.*.additionalDetails
+              type: JSON
+              dbType: JSONB
+            - jsonPath: $.Family.members.*.properties.*.auditDetails.createdBy
+            - jsonPath: $.Family.members.*.properties.*.auditDetails.createdTime
+            - jsonPath: $.Family.members.*.properties.*.auditDetails.lastModifiedBy
+            - jsonPath: $.Family.members.*.properties.*.auditDetails.lastModifiedTime
+
+        - query: INSERT INTO ug_family_member_urban_property (property_record_id, tenant_id, upyog_property_id, property_tax_amount, urban_address, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (property_record_id) DO NOTHING;
+          basePath: Family.members.*.properties.*.urbanPropertyDetail
+          jsonMaps:
+            - jsonPath: $.Family.members.*.properties.*.urbanPropertyDetail.propertyId
+            - jsonPath: $.Family.members.*.properties.*.urbanPropertyDetail.tenantId
+            - jsonPath: $.Family.members.*.properties.*.urbanPropertyDetail.upyogPropertyId
+            - jsonPath: $.Family.members.*.properties.*.urbanPropertyDetail.propertyTaxAmount
+            - jsonPath: $.Family.members.*.properties.*.urbanPropertyDetail.urbanAddress
+            - jsonPath: $.Family.members.*.properties.*.urbanPropertyDetail.auditDetails.createdBy
+            - jsonPath: $.Family.members.*.properties.*.urbanPropertyDetail.auditDetails.createdTime
+            - jsonPath: $.Family.members.*.properties.*.urbanPropertyDetail.auditDetails.lastModifiedBy
+            - jsonPath: $.Family.members.*.properties.*.urbanPropertyDetail.auditDetails.lastModifiedTime
+
+        - query: INSERT INTO ug_family_member_rural_property (property_record_id, tenant_id, gram_panchayat, village_name, ward_number, property_address, property_type, property_usage, survey_number, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (property_record_id) DO NOTHING;
+          basePath: Family.members.*.properties.*.ruralPropertyDetail
+          jsonMaps:
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.propertyId
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.tenantId
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.gramPanchayat
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.villageName
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.wardNumber
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.propertyAddress
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.propertyType
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.propertyUsage
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.surveyNumber
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.auditDetails.createdBy
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.auditDetails.createdTime
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.auditDetails.lastModifiedBy
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.auditDetails.lastModifiedTime
+
+        - query: INSERT INTO ug_family_member_property_owner (id, property_id, tenant_id, owner_type, user_uuid, active, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING;
+          basePath: Family.members.*.properties.*.owners.*
+          jsonMaps:
+            - jsonPath: $.Family.members.*.properties.*.owners.*.id
+            - jsonPath: $.Family.members.*.properties.*.owners.*.propertyId
+            - jsonPath: $.Family.members.*.properties.*.owners.*.tenantId
+            - jsonPath: $.Family.members.*.properties.*.owners.*.ownerType
+            - jsonPath: $.Family.members.*.properties.*.owners.*.userUuid
+            - jsonPath: $.Family.members.*.properties.*.owners.*.active
+            - jsonPath: $.Family.members.*.properties.*.owners.*.additionalDetails
+              type: JSON
+              dbType: JSONB
+            - jsonPath: $.Family.members.*.properties.*.owners.*.auditDetails.createdBy
+            - jsonPath: $.Family.members.*.properties.*.owners.*.auditDetails.createdTime
+            - jsonPath: $.Family.members.*.properties.*.owners.*.auditDetails.lastModifiedBy
+            - jsonPath: $.Family.members.*.properties.*.owners.*.auditDetails.lastModifiedTime
+
+        - query: INSERT INTO ug_family_member_income (id, family_id, member_id, user_uuid, tenant_id, occupation, annual_income, identifier_type, identifier_value, is_verified, verification_source, verification_date, salary_proof_doc_id, tax_proof_doc_id, status, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING;
+          basePath: Family.members.*.income
+          jsonMaps:
+            - jsonPath: $.Family.members.*.income.id
+            - jsonPath: $.Family.members.*.income.familyId
+            - jsonPath: $.Family.members.*.income.memberId
+            - jsonPath: $.Family.members.*.income.userUuid
+            - jsonPath: $.Family.members.*.income.tenantId
+            - jsonPath: $.Family.members.*.income.occupation
+            - jsonPath: $.Family.members.*.income.annualIncome
+            - jsonPath: $.Family.members.*.income.identifierType
+            - jsonPath: $.Family.members.*.income.identifierValue
+            - jsonPath: $.Family.members.*.income.isVerified
+            - jsonPath: $.Family.members.*.income.verificationSource
+            - jsonPath: $.Family.members.*.income.verificationDate
+            - jsonPath: $.Family.members.*.income.salaryProofDocument.id
+            - jsonPath: $.Family.members.*.income.taxProofDocument.id
+            - jsonPath: $.Family.members.*.income.status
+            - jsonPath: $.Family.members.*.income.additionalDetails
+              type: JSON
+              dbType: JSONB
+            - jsonPath: $.Family.members.*.income.auditDetails.createdBy
+            - jsonPath: $.Family.members.*.income.auditDetails.createdTime
+            - jsonPath: $.Family.members.*.income.auditDetails.lastModifiedBy
+            - jsonPath: $.Family.members.*.income.auditDetails.lastModifiedTime
+
+        - query: INSERT INTO ug_family_member_vehicle (id, family_id, member_id, user_uuid, tenant_id, vehicle_number, purchase_date, is_verified, verification_source, verification_date, rc_doc_id, vehicle_type, maker_model, fuel_type, category, status, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING;
+          basePath: Family.members.*.vehicles.*
+          jsonMaps:
+            - jsonPath: $.Family.members.*.vehicles.*.id
+            - jsonPath: $.Family.members.*.vehicles.*.familyId
+            - jsonPath: $.Family.members.*.vehicles.*.memberId
+            - jsonPath: $.Family.members.*.vehicles.*.userUuid
+            - jsonPath: $.Family.members.*.vehicles.*.tenantId
+            - jsonPath: $.Family.members.*.vehicles.*.vehicleNumber
+            - jsonPath: $.Family.members.*.vehicles.*.purchaseDate
+            - jsonPath: $.Family.members.*.vehicles.*.isVerified
+            - jsonPath: $.Family.members.*.vehicles.*.verificationSource
+            - jsonPath: $.Family.members.*.vehicles.*.verificationDate
+            - jsonPath: $.Family.members.*.vehicles.*.rcDocument.id
+            - jsonPath: $.Family.members.*.vehicles.*.vehicleType
+            - jsonPath: $.Family.members.*.vehicles.*.makerModel
+            - jsonPath: $.Family.members.*.vehicles.*.fuelType
+            - jsonPath: $.Family.members.*.vehicles.*.category
+            - jsonPath: $.Family.members.*.vehicles.*.status
+            - jsonPath: $.Family.members.*.vehicles.*.additionalDetails
+              type: JSON
+              dbType: JSONB
+            - jsonPath: $.Family.members.*.vehicles.*.auditDetails.createdBy
+            - jsonPath: $.Family.members.*.vehicles.*.auditDetails.createdTime
+            - jsonPath: $.Family.members.*.vehicles.*.auditDetails.lastModifiedBy
+            - jsonPath: $.Family.members.*.vehicles.*.auditDetails.lastModifiedTime
+
     - version: 1.0.0
-      description: Updates Family metadata and member linkages in UPYOG
+      description: Updates Family metadata, member linkages, documents and assets in UPYOG
       fromTopic: update-ug-family
       isTransaction: true
       queryMaps:
@@ -93,16 +242,18 @@ serviceMaps:
           jsonMaps:
             - jsonPath: $.Family.familyId
 
-        - query: INSERT INTO ug_family_member (id, family_id, tenant_id, user_uuid, relationship_with_head, is_head, is_verified, active, status, exit_reason, exit_date, consent_token, consent_date, effective_from, effective_to, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET relationship_with_head = EXCLUDED.relationship_with_head, is_head = EXCLUDED.is_head, is_verified = EXCLUDED.is_verified, active = EXCLUDED.active, status = EXCLUDED.status, exit_reason = EXCLUDED.exit_reason, exit_date = EXCLUDED.exit_date, consent_token = EXCLUDED.consent_token, consent_date = EXCLUDED.consent_date, effective_from = EXCLUDED.effective_from, effective_to = EXCLUDED.effective_to, additional_details = EXCLUDED.additional_details, last_modified_by = EXCLUDED.last_modified_by, last_modified_time = EXCLUDED.last_modified_time;
+        - query: INSERT INTO ug_family_member (id, member_id, family_id, tenant_id, user_uuid, relationship_with_head, is_head, is_verified, is_approved, active, status, exit_reason, exit_date, consent_token, consent_date, effective_from, effective_to, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET member_id = COALESCE(EXCLUDED.member_id, ug_family_member.member_id), relationship_with_head = EXCLUDED.relationship_with_head, is_head = EXCLUDED.is_head, is_verified = EXCLUDED.is_verified, is_approved = EXCLUDED.is_approved, active = EXCLUDED.active, status = EXCLUDED.status, exit_reason = EXCLUDED.exit_reason, exit_date = EXCLUDED.exit_date, consent_token = EXCLUDED.consent_token, consent_date = EXCLUDED.consent_date, effective_from = EXCLUDED.effective_from, effective_to = EXCLUDED.effective_to, additional_details = EXCLUDED.additional_details, last_modified_by = EXCLUDED.last_modified_by, last_modified_time = EXCLUDED.last_modified_time;
           basePath: Family.members.*
           jsonMaps:
             - jsonPath: $.Family.members.*.id
+            - jsonPath: $.Family.members.*.memberId
             - jsonPath: $.Family.members.*.familyId
             - jsonPath: $.Family.members.*.tenantId
             - jsonPath: $.Family.members.*.userUuid
             - jsonPath: $.Family.members.*.relationshipWithHead
             - jsonPath: $.Family.members.*.isHead
             - jsonPath: $.Family.members.*.isVerified
+            - jsonPath: $.Family.members.*.isApproved
             - jsonPath: $.Family.members.*.active
             - jsonPath: $.Family.members.*.status
             - jsonPath: $.Family.members.*.exitReason
@@ -118,3 +269,150 @@ serviceMaps:
             - jsonPath: $.Family.members.*.auditDetails.createdTime
             - jsonPath: $.Family.members.*.auditDetails.lastModifiedBy
             - jsonPath: $.Family.members.*.auditDetails.lastModifiedTime
+
+        - query: INSERT INTO ug_family_document (id, family_id, tenant_id, user_uuid, member_id, document_type, document_uid, file_store_id, file_name, reference_type, reference_id, active, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET file_store_id = EXCLUDED.file_store_id, file_name = EXCLUDED.file_name, active = EXCLUDED.active, additional_details = EXCLUDED.additional_details, last_modified_by = EXCLUDED.last_modified_by, last_modified_time = EXCLUDED.last_modified_time;
+          basePath: Family.documents.*
+          jsonMaps:
+            - jsonPath: $.Family.documents.*.id
+            - jsonPath: $.Family.documents.*.familyId
+            - jsonPath: $.Family.documents.*.tenantId
+            - jsonPath: $.Family.documents.*.userUuid
+            - jsonPath: $.Family.documents.*.memberId
+            - jsonPath: $.Family.documents.*.documentType
+            - jsonPath: $.Family.documents.*.documentUid
+            - jsonPath: $.Family.documents.*.fileStoreId
+            - jsonPath: $.Family.documents.*.fileName
+            - jsonPath: $.Family.documents.*.referenceType
+            - jsonPath: $.Family.documents.*.referenceId
+            - jsonPath: $.Family.documents.*.active
+            - jsonPath: $.Family.documents.*.additionalDetails
+              type: JSON
+              dbType: JSONB
+            - jsonPath: $.Family.documents.*.auditDetails.createdBy
+            - jsonPath: $.Family.documents.*.auditDetails.createdTime
+            - jsonPath: $.Family.documents.*.auditDetails.lastModifiedBy
+            - jsonPath: $.Family.documents.*.auditDetails.lastModifiedTime
+
+        - query: INSERT INTO ug_family_member_property (id, family_id, member_id, user_uuid, tenant_id, locality_type, ownership_type, declaration_confirmed, is_verified, verification_source, verification_date, document_id, status, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET locality_type = EXCLUDED.locality_type, ownership_type = EXCLUDED.ownership_type, declaration_confirmed = EXCLUDED.declaration_confirmed, is_verified = EXCLUDED.is_verified, verification_source = EXCLUDED.verification_source, verification_date = EXCLUDED.verification_date, document_id = EXCLUDED.document_id, status = EXCLUDED.status, additional_details = EXCLUDED.additional_details, last_modified_by = EXCLUDED.last_modified_by, last_modified_time = EXCLUDED.last_modified_time;
+          basePath: Family.members.*.properties.*
+          jsonMaps:
+            - jsonPath: $.Family.members.*.properties.*.id
+            - jsonPath: $.Family.members.*.properties.*.familyId
+            - jsonPath: $.Family.members.*.properties.*.memberId
+            - jsonPath: $.Family.members.*.properties.*.userUuid
+            - jsonPath: $.Family.members.*.properties.*.tenantId
+            - jsonPath: $.Family.members.*.properties.*.localityType
+            - jsonPath: $.Family.members.*.properties.*.ownershipType
+            - jsonPath: $.Family.members.*.properties.*.declarationConfirmed
+            - jsonPath: $.Family.members.*.properties.*.isVerified
+            - jsonPath: $.Family.members.*.properties.*.verificationSource
+            - jsonPath: $.Family.members.*.properties.*.verificationDate
+            - jsonPath: $.Family.members.*.properties.*.document.id
+            - jsonPath: $.Family.members.*.properties.*.status
+            - jsonPath: $.Family.members.*.properties.*.additionalDetails
+              type: JSON
+              dbType: JSONB
+            - jsonPath: $.Family.members.*.properties.*.auditDetails.createdBy
+            - jsonPath: $.Family.members.*.properties.*.auditDetails.createdTime
+            - jsonPath: $.Family.members.*.properties.*.auditDetails.lastModifiedBy
+            - jsonPath: $.Family.members.*.properties.*.auditDetails.lastModifiedTime
+
+        - query: INSERT INTO ug_family_member_urban_property (property_record_id, tenant_id, upyog_property_id, property_tax_amount, urban_address, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (property_record_id) DO UPDATE SET upyog_property_id = EXCLUDED.upyog_property_id, property_tax_amount = EXCLUDED.property_tax_amount, urban_address = EXCLUDED.urban_address, last_modified_by = EXCLUDED.last_modified_by, last_modified_time = EXCLUDED.last_modified_time;
+          basePath: Family.members.*.properties.*.urbanPropertyDetail
+          jsonMaps:
+            - jsonPath: $.Family.members.*.properties.*.urbanPropertyDetail.propertyId
+            - jsonPath: $.Family.members.*.properties.*.urbanPropertyDetail.tenantId
+            - jsonPath: $.Family.members.*.properties.*.urbanPropertyDetail.upyogPropertyId
+            - jsonPath: $.Family.members.*.properties.*.urbanPropertyDetail.propertyTaxAmount
+            - jsonPath: $.Family.members.*.properties.*.urbanPropertyDetail.urbanAddress
+            - jsonPath: $.Family.members.*.properties.*.urbanPropertyDetail.auditDetails.createdBy
+            - jsonPath: $.Family.members.*.properties.*.urbanPropertyDetail.auditDetails.createdTime
+            - jsonPath: $.Family.members.*.properties.*.urbanPropertyDetail.auditDetails.lastModifiedBy
+            - jsonPath: $.Family.members.*.properties.*.urbanPropertyDetail.auditDetails.lastModifiedTime
+
+        - query: INSERT INTO ug_family_member_rural_property (property_record_id, tenant_id, gram_panchayat, village_name, ward_number, property_address, property_type, property_usage, survey_number, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (property_record_id) DO UPDATE SET gram_panchayat = EXCLUDED.gram_panchayat, village_name = EXCLUDED.village_name, ward_number = EXCLUDED.ward_number, property_address = EXCLUDED.property_address, property_type = EXCLUDED.property_type, property_usage = EXCLUDED.property_usage, survey_number = EXCLUDED.survey_number, last_modified_by = EXCLUDED.last_modified_by, last_modified_time = EXCLUDED.last_modified_time;
+          basePath: Family.members.*.properties.*.ruralPropertyDetail
+          jsonMaps:
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.propertyId
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.tenantId
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.gramPanchayat
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.villageName
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.wardNumber
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.propertyAddress
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.propertyType
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.propertyUsage
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.surveyNumber
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.auditDetails.createdBy
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.auditDetails.createdTime
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.auditDetails.lastModifiedBy
+            - jsonPath: $.Family.members.*.properties.*.ruralPropertyDetail.auditDetails.lastModifiedTime
+
+        - query: INSERT INTO ug_family_member_property_owner (id, property_id, tenant_id, owner_type, user_uuid, active, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET owner_type = EXCLUDED.owner_type, user_uuid = EXCLUDED.user_uuid, active = EXCLUDED.active, additional_details = EXCLUDED.additional_details, last_modified_by = EXCLUDED.last_modified_by, last_modified_time = EXCLUDED.last_modified_time;
+          basePath: Family.members.*.properties.*.owners.*
+          jsonMaps:
+            - jsonPath: $.Family.members.*.properties.*.owners.*.id
+            - jsonPath: $.Family.members.*.properties.*.owners.*.propertyId
+            - jsonPath: $.Family.members.*.properties.*.owners.*.tenantId
+            - jsonPath: $.Family.members.*.properties.*.owners.*.ownerType
+            - jsonPath: $.Family.members.*.properties.*.owners.*.userUuid
+            - jsonPath: $.Family.members.*.properties.*.owners.*.active
+            - jsonPath: $.Family.members.*.properties.*.owners.*.additionalDetails
+              type: JSON
+              dbType: JSONB
+            - jsonPath: $.Family.members.*.properties.*.owners.*.auditDetails.createdBy
+            - jsonPath: $.Family.members.*.properties.*.owners.*.auditDetails.createdTime
+            - jsonPath: $.Family.members.*.properties.*.owners.*.auditDetails.lastModifiedBy
+            - jsonPath: $.Family.members.*.properties.*.owners.*.auditDetails.lastModifiedTime
+
+        - query: INSERT INTO ug_family_member_income (id, family_id, member_id, user_uuid, tenant_id, occupation, annual_income, identifier_type, identifier_value, is_verified, verification_source, verification_date, salary_proof_doc_id, tax_proof_doc_id, status, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET occupation = EXCLUDED.occupation, annual_income = EXCLUDED.annual_income, identifier_type = EXCLUDED.identifier_type, identifier_value = EXCLUDED.identifier_value, is_verified = EXCLUDED.is_verified, verification_source = EXCLUDED.verification_source, verification_date = EXCLUDED.verification_date, salary_proof_doc_id = EXCLUDED.salary_proof_doc_id, tax_proof_doc_id = EXCLUDED.tax_proof_doc_id, status = EXCLUDED.status, additional_details = EXCLUDED.additional_details, last_modified_by = EXCLUDED.last_modified_by, last_modified_time = EXCLUDED.last_modified_time;
+          basePath: Family.members.*.income
+          jsonMaps:
+            - jsonPath: $.Family.members.*.income.id
+            - jsonPath: $.Family.members.*.income.familyId
+            - jsonPath: $.Family.members.*.income.memberId
+            - jsonPath: $.Family.members.*.income.userUuid
+            - jsonPath: $.Family.members.*.income.tenantId
+            - jsonPath: $.Family.members.*.income.occupation
+            - jsonPath: $.Family.members.*.income.annualIncome
+            - jsonPath: $.Family.members.*.income.identifierType
+            - jsonPath: $.Family.members.*.income.identifierValue
+            - jsonPath: $.Family.members.*.income.isVerified
+            - jsonPath: $.Family.members.*.income.verificationSource
+            - jsonPath: $.Family.members.*.income.verificationDate
+            - jsonPath: $.Family.members.*.income.salaryProofDocument.id
+            - jsonPath: $.Family.members.*.income.taxProofDocument.id
+            - jsonPath: $.Family.members.*.income.status
+            - jsonPath: $.Family.members.*.income.additionalDetails
+              type: JSON
+              dbType: JSONB
+            - jsonPath: $.Family.members.*.income.auditDetails.createdBy
+            - jsonPath: $.Family.members.*.income.auditDetails.createdTime
+            - jsonPath: $.Family.members.*.income.auditDetails.lastModifiedBy
+            - jsonPath: $.Family.members.*.income.auditDetails.lastModifiedTime
+
+        - query: INSERT INTO ug_family_member_vehicle (id, family_id, member_id, user_uuid, tenant_id, vehicle_number, purchase_date, is_verified, verification_source, verification_date, rc_doc_id, vehicle_type, maker_model, fuel_type, category, status, additional_details, created_by, created_time, last_modified_by, last_modified_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET vehicle_number = EXCLUDED.vehicle_number, purchase_date = EXCLUDED.purchase_date, is_verified = EXCLUDED.is_verified, verification_source = EXCLUDED.verification_source, verification_date = EXCLUDED.verification_date, rc_doc_id = EXCLUDED.rc_doc_id, vehicle_type = EXCLUDED.vehicle_type, maker_model = EXCLUDED.maker_model, fuel_type = EXCLUDED.fuel_type, category = EXCLUDED.category, status = EXCLUDED.status, additional_details = EXCLUDED.additional_details, last_modified_by = EXCLUDED.last_modified_by, last_modified_time = EXCLUDED.last_modified_time;
+          basePath: Family.members.*.vehicles.*
+          jsonMaps:
+            - jsonPath: $.Family.members.*.vehicles.*.id
+            - jsonPath: $.Family.members.*.vehicles.*.familyId
+            - jsonPath: $.Family.members.*.vehicles.*.memberId
+            - jsonPath: $.Family.members.*.vehicles.*.userUuid
+            - jsonPath: $.Family.members.*.vehicles.*.tenantId
+            - jsonPath: $.Family.members.*.vehicles.*.vehicleNumber
+            - jsonPath: $.Family.members.*.vehicles.*.purchaseDate
+            - jsonPath: $.Family.members.*.vehicles.*.isVerified
+            - jsonPath: $.Family.members.*.vehicles.*.verificationSource
+            - jsonPath: $.Family.members.*.vehicles.*.verificationDate
+            - jsonPath: $.Family.members.*.vehicles.*.rcDocument.id
+            - jsonPath: $.Family.members.*.vehicles.*.vehicleType
+            - jsonPath: $.Family.members.*.vehicles.*.makerModel
+            - jsonPath: $.Family.members.*.vehicles.*.fuelType
+            - jsonPath: $.Family.members.*.vehicles.*.category
+            - jsonPath: $.Family.members.*.vehicles.*.status
+            - jsonPath: $.Family.members.*.vehicles.*.additionalDetails
+              type: JSON
+              dbType: JSONB
+            - jsonPath: $.Family.members.*.vehicles.*.auditDetails.createdBy
+            - jsonPath: $.Family.members.*.vehicles.*.auditDetails.createdTime
+            - jsonPath: $.Family.members.*.vehicles.*.auditDetails.lastModifiedBy
+            - jsonPath: $.Family.members.*.vehicles.*.auditDetails.lastModifiedTime

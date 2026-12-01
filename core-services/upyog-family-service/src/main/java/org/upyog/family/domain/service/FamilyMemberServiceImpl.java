@@ -18,14 +18,18 @@ import org.upyog.family.web.contract.AddMemberRequest;
 import org.upyog.family.web.contract.AuditDetails;
 import org.upyog.family.web.contract.CitizenProfile;
 import org.upyog.family.web.contract.Family;
+import org.upyog.family.web.contract.FamilyDocument;
 import org.upyog.family.web.contract.FamilyMember;
 import org.upyog.family.web.contract.FamilyRequest;
 import org.upyog.family.web.contract.FamilySearchCriteria;
 import org.upyog.family.web.contract.JoinFamilyRequest;
 import org.upyog.family.web.contract.LeaveFamilyRequest;
-import org.upyog.family.web.contract.UserIncomeDetail;
-import org.upyog.family.web.contract.UserProperty;
-import org.upyog.family.web.contract.UserVehicleDetail;
+import org.upyog.family.web.contract.MemberIncome;
+import org.upyog.family.web.contract.MemberProperty;
+import org.upyog.family.web.contract.MemberVehicle;
+import org.upyog.family.web.contract.PropertyOwner;
+import org.upyog.family.web.contract.RuralPropertyDetail;
+import org.upyog.family.web.contract.UrbanPropertyDetail;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -219,13 +223,17 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         }
 
         if (StringUtils.isBlank(newMember.getId())) {
-            newMember.setId(generateMemberIdOrDefault(requestInfo, existingFamily.getTenantId()));
+            newMember.setId(UUID.randomUUID().toString());
+        }
+        if (StringUtils.isBlank(newMember.getMemberId())) {
+            newMember.setMemberId(generateMemberIdOrDefault(requestInfo, existingFamily.getTenantId()));
         }
         newMember.setFamilyId(existingFamily.getFamilyId());
         newMember.setTenantId(existingFamily.getTenantId());
         boolean verified = StringUtils.isNotBlank(request.getConsentToken())
                 || Boolean.TRUE.equals(newMember.getIsVerified());
         newMember.setIsVerified(verified);
+        newMember.setIsApproved(false);
         newMember.setActive(true);
         newMember.setStatus(MemberStatus.ACTIVE);
         newMember.setConsentToken(maskOrHashConsentToken(request.getConsentToken()));
@@ -238,33 +246,8 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                 .lastModifiedTime(now)
                 .build());
 
-        // Fix for PR parity with createFamily / 3NF member assets:
-        // Ensure userUuid and tenantId are properly populated on declared properties, income, and vehicles
-        enrichMemberAssets(newMember, existingFamily.getTenantId());
-
-        // Synchronize added member profile demographics and declared 3NF assets to egov-user BEFORE Kafka push.
-        // This ensures asset records (properties, income, vehicles) exist in egov-user before the family update event
-        // is queued to Kafka persister. If failOnAssetSyncError is enabled (default true) and assets are declared,
-        // aborts transaction to prevent unattached or orphaned asset declarations.
-        boolean hasAddedAssets = hasDeclaredAssets(newMember);
-        if (hasAddedAssets) {
-            log.info("[UPYOG-MEMBER-SERVICE] Synchronizing added member assets to egov-user for family: {}",
-                    existingFamily.getFamilyId());
-            boolean addedSyncSuccess = userClient.syncMemberAssets(Collections.singletonList(newMember), existingFamily.getTenantId(), requestInfo);
-            if (!addedSyncSuccess) {
-                log.error("[UPYOG-MEMBER-SERVICE] Member asset synchronization failed for added member: {} in family: {}",
-                        newMember.getUserUuid(), existingFamily.getFamilyId());
-                if (configuration != null && Boolean.TRUE.equals(configuration.getFailOnAssetSyncError())) {
-                    throw new CustomException(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, FamilyConstants.MSG_MEMBER_ASSET_SYNC_FAILED);
-                }
-            } else {
-                log.info("[UPYOG-MEMBER-SERVICE] Successfully synchronized assets for added member: {} in family: {}",
-                        newMember.getUserUuid(), existingFamily.getFamilyId());
-            }
-        } else {
-            log.info("[UPYOG-MEMBER-SERVICE] No assets declared for added member: {}, skipping egov-user sync",
-                    newMember.getUserUuid());
-        }
+        // Ensure userUuid, familyId, memberId, and tenantId are properly populated on declared properties, income, and vehicles
+        enrichMemberAssets(newMember, existingFamily, newMember.getAuditDetails());
 
         if (existingFamily.getMembers() == null) {
             existingFamily.setMembers(new ArrayList<>());
@@ -316,7 +299,8 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
 
         // Construct joined member aggregate binding 3NF asset declarations (properties, income, vehicles)
         FamilyMember joinedMember = FamilyMember.builder()
-                .id(generateMemberIdOrDefault(requestInfo, existingFamily.getTenantId()))
+                .id(UUID.randomUUID().toString())
+                .memberId(generateMemberIdOrDefault(requestInfo, existingFamily.getTenantId()))
                 .familyId(existingFamily.getFamilyId())
                 .tenantId(existingFamily.getTenantId())
                 .userUuid(request.getApplicantUserUuid())
@@ -328,6 +312,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                 .relationshipWithHead(request.getRelationshipWithHead())
                 .isHead(false)
                 .isVerified(StringUtils.isNotBlank(request.getTxnId()))
+                .isApproved(false)
                 .active(true)
                 .status(MemberStatus.JOINED)
                 .consentToken(maskOrHashConsentToken(request.getTxnId()))
@@ -346,30 +331,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                 .build();
 
         // Propagate citizen userUuid and tenantId across declared properties, income, and vehicles
-        enrichMemberAssets(joinedMember, existingFamily.getTenantId());
-
-        // Synchronize joined member profile and declared 3NF assets to egov-user BEFORE Kafka push.
-        // Adheres to the createFamily architecture: ensures 3NF records in egov-user are updated synchronously
-        // before the family membership record is committed to Kafka persister topic.
-        boolean hasAssets = hasDeclaredAssets(joinedMember);
-        if (hasAssets) {
-            log.info("[UPYOG-MEMBER-SERVICE] Synchronizing joined member assets to egov-user for family: {}",
-                    existingFamily.getFamilyId());
-            boolean syncSuccess = userClient.syncMemberAssets(Collections.singletonList(joinedMember), existingFamily.getTenantId(), requestInfo);
-            if (!syncSuccess) {
-                log.error("[UPYOG-MEMBER-SERVICE] Member asset synchronization failed for joined member: {} in family: {}",
-                        joinedMember.getUserUuid(), existingFamily.getFamilyId());
-                if (configuration != null && Boolean.TRUE.equals(configuration.getFailOnAssetSyncError())) {
-                    throw new CustomException(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, FamilyConstants.MSG_MEMBER_ASSET_SYNC_FAILED);
-                }
-            } else {
-                log.info("[UPYOG-MEMBER-SERVICE] Successfully synchronized assets for joined member: {} in family: {}",
-                        joinedMember.getUserUuid(), existingFamily.getFamilyId());
-            }
-        } else {
-            log.info("[UPYOG-MEMBER-SERVICE] No assets declared for joined member: {}, skipping egov-user sync",
-                    joinedMember.getUserUuid());
-        }
+        enrichMemberAssets(joinedMember, existingFamily, joinedMember.getAuditDetails());
 
         if (existingFamily.getMembers() == null) {
             existingFamily.setMembers(new ArrayList<>());
@@ -565,31 +527,189 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
     }
 
     /**
-     * Enriches declared member assets with citizen user UUID and tenant ID.
+     * Enriches declared member assets with citizen user UUID, tenant ID, and child entity links.
      * Force-overwrites userUuid and tenantId to prevent client parameter tampering or cross-tenant injection.
+     * Also registers attached documents with the parent family aggregate.
      *
      * @param member target family member
-     * @param tenantId common tenant identifier
+     * @param family parent family aggregate
+     * @param auditDetails audit metadata
      */
-    private void enrichMemberAssets(FamilyMember member, String tenantId) {
+    private void enrichMemberAssets(FamilyMember member, Family family, AuditDetails auditDetails) {
         if (member == null) {
             return;
         }
         String userUuid = member.getUserUuid();
+        String familyId = member.getFamilyId();
+        String memberId = member.getMemberId();
+        String tenantId = family != null ? family.getTenantId() : member.getTenantId();
+        List<FamilyDocument> allDocs = family != null ? family.getDocuments() : null;
+        if (allDocs == null && family != null) {
+            allDocs = new ArrayList<>();
+            family.setDocuments(allDocs);
+        }
+
         if (member.getProperties() != null) {
-            for (UserProperty prop : member.getProperties()) {
+            for (MemberProperty prop : member.getProperties()) {
+                if (StringUtils.isBlank(prop.getId())) {
+                    prop.setId(UUID.randomUUID().toString());
+                }
+                prop.setFamilyId(familyId);
+                prop.setMemberId(memberId);
                 prop.setUserUuid(userUuid);
                 prop.setTenantId(tenantId);
+                if (prop.getAuditDetails() == null) {
+                    prop.setAuditDetails(auditDetails);
+                }
+
+                if (prop.getDocument() != null) {
+                    FamilyDocument doc = prop.getDocument();
+                    if (StringUtils.isBlank(doc.getId())) {
+                        doc.setId(UUID.randomUUID().toString());
+                    }
+                    doc.setFamilyId(familyId);
+                    doc.setMemberId(memberId);
+                    doc.setUserUuid(userUuid);
+                    doc.setTenantId(tenantId);
+                    doc.setReferenceType("PROPERTY");
+                    doc.setReferenceId(prop.getId());
+                    if (doc.getActive() == null) {
+                        doc.setActive(true);
+                    }
+                    if (doc.getAuditDetails() == null) {
+                        doc.setAuditDetails(auditDetails);
+                    }
+                    if (allDocs != null && allDocs.stream().noneMatch(d -> doc.getId().equals(d.getId()))) {
+                        allDocs.add(doc);
+                    }
+                }
+
+                if (prop.getUrbanPropertyDetail() != null) {
+                    UrbanPropertyDetail urban = prop.getUrbanPropertyDetail();
+                    urban.setPropertyId(prop.getId());
+                    urban.setTenantId(tenantId);
+                    if (urban.getAuditDetails() == null) {
+                        urban.setAuditDetails(auditDetails);
+                    }
+                }
+
+                if (prop.getRuralPropertyDetail() != null) {
+                    RuralPropertyDetail rural = prop.getRuralPropertyDetail();
+                    rural.setPropertyId(prop.getId());
+                    rural.setTenantId(tenantId);
+                    if (rural.getAuditDetails() == null) {
+                        rural.setAuditDetails(auditDetails);
+                    }
+                }
+
+                if (prop.getOwners() != null) {
+                    for (PropertyOwner owner : prop.getOwners()) {
+                        if (StringUtils.isBlank(owner.getId())) {
+                            owner.setId(UUID.randomUUID().toString());
+                        }
+                        owner.setPropertyId(prop.getId());
+                        owner.setTenantId(tenantId);
+                        if (owner.getActive() == null) {
+                            owner.setActive(true);
+                        }
+                        if (owner.getAuditDetails() == null) {
+                            owner.setAuditDetails(auditDetails);
+                        }
+                    }
+                }
             }
         }
         if (member.getIncome() != null) {
-            member.getIncome().setUserUuid(userUuid);
-            member.getIncome().setTenantId(tenantId);
+            MemberIncome income = member.getIncome();
+            if (StringUtils.isBlank(income.getId())) {
+                income.setId(UUID.randomUUID().toString());
+            }
+            income.setFamilyId(familyId);
+            income.setMemberId(memberId);
+            income.setUserUuid(userUuid);
+            income.setTenantId(tenantId);
+            if (income.getAuditDetails() == null) {
+                income.setAuditDetails(auditDetails);
+            }
+
+            if (income.getSalaryProofDocument() != null) {
+                FamilyDocument doc = income.getSalaryProofDocument();
+                if (StringUtils.isBlank(doc.getId())) {
+                    doc.setId(UUID.randomUUID().toString());
+                }
+                doc.setFamilyId(familyId);
+                doc.setMemberId(memberId);
+                doc.setUserUuid(userUuid);
+                doc.setTenantId(tenantId);
+                doc.setReferenceType("INCOME_SALARY");
+                doc.setReferenceId(income.getId());
+                if (doc.getActive() == null) {
+                    doc.setActive(true);
+                }
+                if (doc.getAuditDetails() == null) {
+                    doc.setAuditDetails(auditDetails);
+                }
+                if (allDocs != null && allDocs.stream().noneMatch(d -> doc.getId().equals(d.getId()))) {
+                    allDocs.add(doc);
+                }
+            }
+
+            if (income.getTaxProofDocument() != null) {
+                FamilyDocument doc = income.getTaxProofDocument();
+                if (StringUtils.isBlank(doc.getId())) {
+                    doc.setId(UUID.randomUUID().toString());
+                }
+                doc.setFamilyId(familyId);
+                doc.setMemberId(memberId);
+                doc.setUserUuid(userUuid);
+                doc.setTenantId(tenantId);
+                doc.setReferenceType("INCOME_TAX");
+                doc.setReferenceId(income.getId());
+                if (doc.getActive() == null) {
+                    doc.setActive(true);
+                }
+                if (doc.getAuditDetails() == null) {
+                    doc.setAuditDetails(auditDetails);
+                }
+                if (allDocs != null && allDocs.stream().noneMatch(d -> doc.getId().equals(d.getId()))) {
+                    allDocs.add(doc);
+                }
+            }
         }
         if (member.getVehicles() != null) {
-            for (UserVehicleDetail vehicle : member.getVehicles()) {
+            for (MemberVehicle vehicle : member.getVehicles()) {
+                if (StringUtils.isBlank(vehicle.getId())) {
+                    vehicle.setId(UUID.randomUUID().toString());
+                }
+                vehicle.setFamilyId(familyId);
+                vehicle.setMemberId(memberId);
                 vehicle.setUserUuid(userUuid);
                 vehicle.setTenantId(tenantId);
+                if (vehicle.getAuditDetails() == null) {
+                    vehicle.setAuditDetails(auditDetails);
+                }
+
+                if (vehicle.getRcDocument() != null) {
+                    FamilyDocument doc = vehicle.getRcDocument();
+                    if (StringUtils.isBlank(doc.getId())) {
+                        doc.setId(UUID.randomUUID().toString());
+                    }
+                    doc.setFamilyId(familyId);
+                    doc.setMemberId(memberId);
+                    doc.setUserUuid(userUuid);
+                    doc.setTenantId(tenantId);
+                    doc.setReferenceType("VEHICLE_RC");
+                    doc.setReferenceId(vehicle.getId());
+                    if (doc.getActive() == null) {
+                        doc.setActive(true);
+                    }
+                    if (doc.getAuditDetails() == null) {
+                        doc.setAuditDetails(auditDetails);
+                    }
+                    if (allDocs != null && allDocs.stream().noneMatch(d -> doc.getId().equals(d.getId()))) {
+                        allDocs.add(doc);
+                    }
+                }
             }
         }
     }

@@ -89,14 +89,14 @@ public class AddMemberRequest {
     @Valid
     @JsonProperty("properties")
     @Builder.Default
-    private List<UserProperty> properties = new ArrayList<>();
+    private List<MemberProperty> properties = new ArrayList<>();
 
     /**
      * Declared income, employment taxonomy, and salary/tax proof documents.
      */
     @Valid
     @JsonProperty("income")
-    private UserIncomeDetail income;
+    private MemberIncome income;
 
     /**
      * Declared motor vehicles, VAHAN classifications, and RC documents.
@@ -104,7 +104,7 @@ public class AddMemberRequest {
     @Valid
     @JsonProperty("vehicles")
     @Builder.Default
-    private List<UserVehicleDetail> vehicles = new ArrayList<>();
+    private List<MemberVehicle> vehicles = new ArrayList<>();
 
     /**
      * Aadhaar OTP consent token validating association with the family unit.
@@ -153,7 +153,7 @@ public class AddMemberRequest {
      *
      * @return declared property assets
      */
-    public List<UserProperty> getProperties() {
+    public List<MemberProperty> getProperties() {
         if (properties != null && !properties.isEmpty()) {
             return properties;
         }
@@ -167,7 +167,7 @@ public class AddMemberRequest {
      *
      * @return declared income model
      */
-    public UserIncomeDetail getIncome() {
+    public MemberIncome getIncome() {
         if (income != null) {
             return income;
         }
@@ -179,7 +179,7 @@ public class AddMemberRequest {
      *
      * @return declared vehicle list
      */
-    public List<UserVehicleDetail> getVehicles() {
+    public List<MemberVehicle> getVehicles() {
         if (vehicles != null && !vehicles.isEmpty()) {
             return vehicles;
         }

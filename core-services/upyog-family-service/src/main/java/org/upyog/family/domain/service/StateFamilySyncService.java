@@ -16,7 +16,7 @@ import org.upyog.family.web.contract.state.StateFamilySyncResponse;
 public interface StateFamilySyncService {
 
     /**
-     * Ingests and stages the State Family & members payload received from the State Wrapper.
+     * Ingests and stages the State Family &amp; members payload received from the State Wrapper.
      * Generates a unique referenceId for the UI to consume.
      *
      * @param request the state family sync request

@@ -105,7 +105,7 @@ public class JoinFamilyRequest {
     @Valid
     @JsonProperty("properties")
     @Builder.Default
-    private List<UserProperty> properties = new ArrayList<>();
+    private List<MemberProperty> properties = new ArrayList<>();
 
     /**
      * Declared income, employment taxonomy, and salary/tax proof documents.
@@ -113,7 +113,7 @@ public class JoinFamilyRequest {
      */
     @Valid
     @JsonProperty("income")
-    private UserIncomeDetail income;
+    private MemberIncome income;
 
     /**
      * Declared motor vehicles, VAHAN classifications, and RC documents.
@@ -122,7 +122,7 @@ public class JoinFamilyRequest {
     @Valid
     @JsonProperty("vehicles")
     @Builder.Default
-    private List<UserVehicleDetail> vehicles = new ArrayList<>();
+    private List<MemberVehicle> vehicles = new ArrayList<>();
 
     /**
      * Resolves and retrieves the applicant's user UUID from either applicantUserUuid, userUuid, or nested member.
@@ -186,7 +186,7 @@ public class JoinFamilyRequest {
      *
      * @return list of user properties
      */
-    public List<UserProperty> getProperties() {
+    public List<MemberProperty> getProperties() {
         if (properties != null && !properties.isEmpty()) {
             return properties;
         }
@@ -199,7 +199,7 @@ public class JoinFamilyRequest {
      *
      * @return user income details
      */
-    public UserIncomeDetail getIncome() {
+    public MemberIncome getIncome() {
         if (income != null) {
             return income;
         }
@@ -212,7 +212,7 @@ public class JoinFamilyRequest {
      *
      * @return list of user vehicles
      */
-    public List<UserVehicleDetail> getVehicles() {
+    public List<MemberVehicle> getVehicles() {
         if (vehicles != null && !vehicles.isEmpty()) {
             return vehicles;
         }

@@ -17,9 +17,6 @@ import java.util.List;
  * <p>Supports both Urban (UPYOG Property Tax integrated) and Rural (Gram Panchayat / Khasra survey)
  * property assets, along with co-ownership structures and verification proofs.</p>
  *
- * <p>Adheres to Single Responsibility Principle (SRP) by isolating property asset attributes
- * from familial lineage concerns.</p>
- *
  * @author UPYOG Team
  * @since 1.0.0
  */
@@ -28,13 +25,25 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class UserProperty {
+public class MemberProperty {
 
     /**
-     * Unique internal UUID primary key for the user property record.
+     * Unique internal UUID primary key for the property record.
      */
     @JsonProperty("id")
     private String id;
+
+    /**
+     * Business identifier of the parent family unit (e.g. {@code FAM-2026-0001}).
+     */
+    @JsonProperty("familyId")
+    private String familyId;
+
+    /**
+     * Business identifier of the declaring family member (e.g. {@code FAM-MBR-2026-000001}).
+     */
+    @JsonProperty("memberId")
+    private String memberId;
 
     /**
      * Business identifier of the property (e.g. {@code PROP-RURAL-2026-0091}).
@@ -61,7 +70,7 @@ public class UserProperty {
     private String localityType;
 
     /**
-     * Ownership mode: {@code INDIVIDUAL} or {@code JOINT}.
+     * Ownership mode: {@code INDIVIDUAL}, {@code JOINT}, or {@code ORGANISATION}.
      */
     @JsonProperty("ownershipType")
     private String ownershipType;
@@ -71,6 +80,24 @@ public class UserProperty {
      */
     @JsonProperty("declarationConfirmed")
     private Boolean declarationConfirmed;
+
+    /**
+     * Verification status flag.
+     */
+    @JsonProperty("isVerified")
+    private Boolean isVerified;
+
+    /**
+     * Source of verification: {@code UPYOG_PT}, {@code REVENUE_REGISTRY}, {@code MANUAL}.
+     */
+    @JsonProperty("verificationSource")
+    private String verificationSource;
+
+    /**
+     * Epoch millisecond timestamp when property verification was performed.
+     */
+    @JsonProperty("verificationDate")
+    private Long verificationDate;
 
     /**
      * OTP-verified property consent token validating ownership authorization.
@@ -101,11 +128,23 @@ public class UserProperty {
     private List<PropertyOwner> owners = new ArrayList<>();
 
     /**
-     * Verification document (NOC, tax receipt, registry deed) certifying property ownership.
+     * Verification document (NOC, tax receipt, registry deed) stored in {@code ug_family_document}.
      */
     @Valid
     @JsonProperty("document")
-    private UserDocument document;
+    private FamilyDocument document;
+
+    /**
+     * Lifecycle operational status (e.g. {@code ACTIVE}, {@code INACTIVE}).
+     */
+    @JsonProperty("status")
+    private String status;
+
+    /**
+     * Dynamic JSON metadata for extensible property attributes.
+     */
+    @JsonProperty("additionalDetails")
+    private Object additionalDetails;
 
     /**
      * Standard UPYOG audit metadata tracking creation and modification actor UUIDs and timestamps.

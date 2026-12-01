@@ -158,12 +158,14 @@ public class FamilyRowMapper implements ResultSetExtractor<List<Family>> {
 
                 FamilyMember member = FamilyMember.builder()
                         .id(memberId)
+                        .memberId(rs.getString("m_member_id"))
                         .familyId(rs.getString("m_family_id"))
                         .tenantId(rs.getString("m_tenant_id"))
                         .userUuid(rs.getString("m_user_uuid"))
                         .relationshipWithHead(rs.getString("m_relationship"))
                         .isHead(rs.getBoolean("m_is_head"))
                         .isVerified(rs.getBoolean("m_is_verified"))
+                        .isApproved(rs.getBoolean("m_is_approved"))
                         .active(rs.getBoolean("m_active"))
                         .status(MemberStatus.fromValue(rs.getString("m_status")))
                         .exitReason(ExitReason.fromValue(rs.getString("m_exit_reason")))
@@ -173,6 +175,8 @@ public class FamilyRowMapper implements ResultSetExtractor<List<Family>> {
                         .effectiveFrom(rs.getLong("m_effective_from"))
                         .effectiveTo(rs.getLong("m_effective_to"))
                         .additionalDetails(memberAdditionalDetails)
+                        .properties(new ArrayList<>())
+                        .vehicles(new ArrayList<>())
                         .auditDetails(memberAudit)
                         .build();
 
@@ -190,13 +194,30 @@ public class FamilyRowMapper implements ResultSetExtractor<List<Family>> {
                         .lastModifiedTime(rs.getLong("d_last_modified_time"))
                         .build();
 
+                Object docAdditionalDetails = null;
+                String docAdditionalJson = rs.getString("d_additional_details");
+                if (StringUtils.isNotBlank(docAdditionalJson)) {
+                    try {
+                        docAdditionalDetails = objectMapper.readTree(docAdditionalJson);
+                    } catch (Exception e) {
+                        log.warn("[UPYOG-ROW-MAPPER] Error deserializing document additional_details for docId: {}", docId, e);
+                    }
+                }
+
                 FamilyDocument doc = FamilyDocument.builder()
                         .id(docId)
                         .familyId(rs.getString("d_family_id"))
+                        .memberId(rs.getString("d_member_id"))
+                        .userUuid(rs.getString("d_user_uuid"))
                         .tenantId(rs.getString("d_tenant_id"))
                         .documentType(rs.getString("d_document_type"))
                         .filestoreId(rs.getString("d_filestore_id"))
+                        .documentUid(rs.getString("d_document_uid"))
+                        .fileName(rs.getString("d_file_name"))
+                        .referenceType(rs.getString("d_reference_type"))
+                        .referenceId(rs.getString("d_reference_id"))
                         .active(rs.getBoolean("d_active"))
+                        .additionalDetails(docAdditionalDetails)
                         .auditDetails(docAudit)
                         .build();
 

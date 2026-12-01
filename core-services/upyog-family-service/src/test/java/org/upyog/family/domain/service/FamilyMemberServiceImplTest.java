@@ -29,9 +29,9 @@ import org.upyog.family.web.contract.FamilySearchCriteria;
 import org.upyog.family.web.contract.JoinFamilyRequest;
 import org.upyog.family.web.contract.LeaveFamilyRequest;
 import org.upyog.family.web.contract.UrbanPropertyDetail;
-import org.upyog.family.web.contract.UserIncomeDetail;
-import org.upyog.family.web.contract.UserProperty;
-import org.upyog.family.web.contract.UserVehicleDetail;
+import org.upyog.family.web.contract.MemberIncome;
+import org.upyog.family.web.contract.MemberProperty;
+import org.upyog.family.web.contract.MemberVehicle;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -234,17 +234,17 @@ class FamilyMemberServiceImplTest {
                 .caste("OBC")
                 .build();
 
-        UserProperty property = UserProperty.builder()
+        MemberProperty property = MemberProperty.builder()
                 .localityType(FamilyConstants.LOCALITY_TYPE_URBAN)
                 .urbanPropertyDetail(UrbanPropertyDetail.builder().upyogPropertyId("PG-PT-001").build())
                 .build();
 
-        UserIncomeDetail income = UserIncomeDetail.builder()
+        MemberIncome income = MemberIncome.builder()
                 .occupation("SALARIED_PRIVATE")
                 .annualIncome(BigDecimal.valueOf(600000))
                 .build();
 
-        UserVehicleDetail vehicle = UserVehicleDetail.builder()
+        MemberVehicle vehicle = MemberVehicle.builder()
                 .vehicleNumber("PB-01-XX-9999")
                 .build();
 
@@ -262,7 +262,6 @@ class FamilyMemberServiceImplTest {
                 .build();
 
         when(familyRepository.findByFamilyIdAndTenantId("FAM-2026-0001", "pg.citya")).thenReturn(Optional.of(activeFamily));
-        when(userClient.syncMemberAssets(any(), eq("pg.citya"), any())).thenReturn(true);
 
         Family result = memberService.joinFamily(request);
 
@@ -277,13 +276,14 @@ class FamilyMemberServiceImplTest {
         assertEquals("applicant-uuid-99", joined.getProperties().get(0).getUserUuid());
         assertEquals(income, joined.getIncome());
         assertEquals(1, joined.getVehicles().size());
+        assertEquals(false, joined.getIsApproved());
+        assertNotNull(joined.getId());
 
-        verify(userClient).syncMemberAssets(any(), eq("pg.citya"), any());
         verify(kafkaProducer).push(any(), any());
     }
 
     @Test
-    @DisplayName("Should successfully add member with declared assets at root level, sync to user service, and publish kafka event")
+    @DisplayName("Should successfully add member with declared assets at root level and publish kafka event")
     void addMember_Success_WithRootLevelDeclaredAssets() {
         CitizenProfile profile = CitizenProfile.builder()
                 .name("Added Citizen")
@@ -292,17 +292,17 @@ class FamilyMemberServiceImplTest {
                 .caste("GENERAL")
                 .build();
 
-        UserProperty property = UserProperty.builder()
+        MemberProperty property = MemberProperty.builder()
                 .localityType(FamilyConstants.LOCALITY_TYPE_URBAN)
                 .urbanPropertyDetail(UrbanPropertyDetail.builder().upyogPropertyId("PG-PT-002").build())
                 .build();
 
-        UserIncomeDetail income = UserIncomeDetail.builder()
+        MemberIncome income = MemberIncome.builder()
                 .occupation("BUSINESS")
                 .annualIncome(BigDecimal.valueOf(800000))
                 .build();
 
-        UserVehicleDetail vehicle = UserVehicleDetail.builder()
+        MemberVehicle vehicle = MemberVehicle.builder()
                 .vehicleNumber("CH-01-YY-1111")
                 .build();
 
@@ -320,7 +320,6 @@ class FamilyMemberServiceImplTest {
                 .build();
 
         when(familyRepository.findByFamilyIdAndTenantId("FAM-2026-0001", "pg.citya")).thenReturn(Optional.of(activeFamily));
-        when(userClient.syncMemberAssets(any(), eq("pg.citya"), any())).thenReturn(true);
 
         Family result = memberService.addMember(request);
 
@@ -335,42 +334,10 @@ class FamilyMemberServiceImplTest {
         assertEquals("member-uuid-88", added.getProperties().get(0).getUserUuid());
         assertEquals(income, added.getIncome());
         assertEquals(1, added.getVehicles().size());
+        assertEquals(false, added.getIsApproved());
+        assertNotNull(added.getId());
 
-        verify(userClient).syncMemberAssets(any(), eq("pg.citya"), any());
         verify(kafkaProducer).push(any(), any());
-    }
-
-
-    @Test
-    @DisplayName("Should throw exception when declared asset synchronization to user service fails")
-    void joinFamily_AssetSyncFailure_ThrowsException() {
-        CitizenProfile profile = CitizenProfile.builder()
-                .name("Joined Citizen")
-                .caste("GENERAL")
-                .build();
-
-        UserProperty property = UserProperty.builder()
-                .localityType(FamilyConstants.LOCALITY_TYPE_URBAN)
-                .urbanPropertyDetail(UrbanPropertyDetail.builder().upyogPropertyId("PG-PT-001").build())
-                .build();
-
-        JoinFamilyRequest request = JoinFamilyRequest.builder()
-                .requestInfo(new RequestInfo())
-                .familyId("FAM-2026-0001")
-                .tenantId("pg.citya")
-                .applicantUserUuid("applicant-uuid-99")
-                .relationshipWithHead("SON")
-                .txnId("TXN-CONSENT-12345")
-                .citizenDetails(profile)
-                .properties(Collections.singletonList(property))
-                .build();
-
-        when(familyRepository.findByFamilyIdAndTenantId("FAM-2026-0001", "pg.citya")).thenReturn(Optional.of(activeFamily));
-        when(configuration.getFailOnAssetSyncError()).thenReturn(true);
-        when(userClient.syncMemberAssets(any(), eq("pg.citya"), any())).thenReturn(false);
-
-        CustomException ex = assertThrows(CustomException.class, () -> memberService.joinFamily(request));
-        assertEquals(FamilyConstants.ERROR_MEMBER_ASSET_SYNC_FAILED, ex.getCode());
     }
 
     @Test

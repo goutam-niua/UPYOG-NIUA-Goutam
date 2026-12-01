@@ -62,6 +62,36 @@ public class FamilyConfiguration {
     @Value("${egov.user.property.consent.validate.path}")
     private String userPropertyConsentValidatePath;
 
+    /**
+     * Target host for the UPYOG Property Tax service (property-services).
+     */
+    @Value("${property.service.host:http://localhost:8080}")
+    private String propertyServiceHost;
+
+    /**
+     * Search endpoint path for querying municipal property assessments.
+     */
+    @Value("${property.service.search.endpoint:/property-services/property/_search}")
+    private String propertyServiceSearchEndpoint;
+
+    /**
+     * Time-to-live (in milliseconds) for urban property OTP session challenges.
+     */
+    @Value("${property.otp.reference.ttl.ms:300000}")
+    private Long propertyOtpReferenceTtlMs;
+
+    /**
+     * Time-to-live (in milliseconds) for verified urban property consent tokens.
+     */
+    @Value("${property.consent.token.ttl.ms:1800000}")
+    private Long propertyConsentTokenTtlMs;
+
+    /**
+     * Maximum allowed incorrect OTP verification attempts before session invalidation.
+     */
+    @Value("${property.otp.verify.max.attempts:3}")
+    private Integer propertyOtpVerifyMaxAttempts;
+
     // Fix for PR Comment #10: Controls whether family creation/update fails if member asset sync fails
     @Value("${family.member.asset.sync.fail.on.error}")
     private Boolean failOnAssetSyncError;

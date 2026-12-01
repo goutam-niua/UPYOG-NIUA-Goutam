@@ -5,6 +5,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.upyog.family.domain.model.FamilyStatus;
 import org.upyog.family.domain.service.config.FamilyConfigurationService;
 import org.upyog.family.domain.service.master.FamilyMasterDataService;
+import org.upyog.family.domain.service.property.UrbanPropertyConsentValidator;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.FileStoreClient;
 import org.upyog.family.persistence.repository.UserClient;
@@ -16,12 +17,13 @@ import org.upyog.family.web.contract.FamilyMember;
 import org.upyog.family.web.contract.FamilyMergeRequest;
 import org.upyog.family.web.contract.FamilyRequest;
 import org.upyog.family.web.contract.FamilySplitRequest;
+import org.upyog.family.web.contract.MemberIncome;
+import org.upyog.family.web.contract.MemberProperty;
+import org.upyog.family.web.contract.MemberVehicle;
 import org.upyog.family.web.contract.RuralPropertyDetail;
 import org.upyog.family.web.contract.UrbanPropertyDetail;
 import org.upyog.family.web.contract.UserDocument;
-import org.upyog.family.web.contract.UserIncomeDetail;
-import org.upyog.family.web.contract.UserProperty;
-import org.upyog.family.web.contract.UserVehicleDetail;
+import org.upyog.family.web.contract.FamilyDocument;
 import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -56,9 +58,39 @@ public class FamilyValidator {
     private final UserClient userClient;
     private final FamilyConfigurationService familyConfigurationService;
     private final org.upyog.family.config.FamilyConfiguration configuration;
+    private final UrbanPropertyConsentValidator urbanPropertyConsentValidator;
 
     /**
-     * Constructs {@link FamilyValidator} with repository, filestore, master data, user client, and configuration service.
+     * Constructs {@link FamilyValidator} with repository, filestore, master data, user client, configuration service,
+     * configuration, and urban property consent validator.
+     *
+     * @param familyRepository data repository for family lookups and exclusivity queries
+     * @param fileStoreClient client verifying document existence in FileStore
+     * @param familyMasterDataService service providing MDMS relationship master data
+     * @param userClient client communicating with user service to verify citizen identity
+     * @param familyConfigurationService service validating state family configuration policy
+     * @param configuration family module configuration for verification rules
+     * @param urbanPropertyConsentValidator validator enforcing municipal urban property ownership consent tokens
+     */
+    @Autowired
+    public FamilyValidator(FamilyRepository familyRepository,
+                           FileStoreClient fileStoreClient,
+                           FamilyMasterDataService familyMasterDataService,
+                           UserClient userClient,
+                           @Autowired(required = false) FamilyConfigurationService familyConfigurationService,
+                           @Autowired(required = false) org.upyog.family.config.FamilyConfiguration configuration,
+                           @Autowired(required = false) UrbanPropertyConsentValidator urbanPropertyConsentValidator) {
+        this.familyRepository = familyRepository;
+        this.fileStoreClient = fileStoreClient;
+        this.familyMasterDataService = familyMasterDataService;
+        this.userClient = userClient;
+        this.familyConfigurationService = familyConfigurationService;
+        this.configuration = configuration;
+        this.urbanPropertyConsentValidator = urbanPropertyConsentValidator;
+    }
+
+    /**
+     * Backward-compatible constructor for testing without UrbanPropertyConsentValidator.
      *
      * @param familyRepository data repository for family lookups and exclusivity queries
      * @param fileStoreClient client verifying document existence in FileStore
@@ -67,40 +99,45 @@ public class FamilyValidator {
      * @param familyConfigurationService service validating state family configuration policy
      * @param configuration family module configuration for verification rules
      */
-    @Autowired
     public FamilyValidator(FamilyRepository familyRepository,
                            FileStoreClient fileStoreClient,
                            FamilyMasterDataService familyMasterDataService,
                            UserClient userClient,
-                           @Autowired(required = false) FamilyConfigurationService familyConfigurationService,
-                           @Autowired(required = false) org.upyog.family.config.FamilyConfiguration configuration) {
-        this.familyRepository = familyRepository;
-        this.fileStoreClient = fileStoreClient;
-        this.familyMasterDataService = familyMasterDataService;
-        this.userClient = userClient;
-        this.familyConfigurationService = familyConfigurationService;
-        this.configuration = configuration;
+                           FamilyConfigurationService familyConfigurationService,
+                           org.upyog.family.config.FamilyConfiguration configuration) {
+        this(familyRepository, fileStoreClient, familyMasterDataService, userClient, familyConfigurationService, configuration, null);
     }
 
     /**
      * Backward-compatible constructor for testing without FamilyConfiguration.
+     *
+     * @param familyRepository data repository for family lookups and exclusivity queries
+     * @param fileStoreClient client verifying document existence in FileStore
+     * @param familyMasterDataService service providing MDMS relationship master data
+     * @param userClient client communicating with user service to verify citizen identity
+     * @param familyConfigurationService service validating state family configuration policy
      */
     public FamilyValidator(FamilyRepository familyRepository,
                            FileStoreClient fileStoreClient,
                            FamilyMasterDataService familyMasterDataService,
                            UserClient userClient,
                            FamilyConfigurationService familyConfigurationService) {
-        this(familyRepository, fileStoreClient, familyMasterDataService, userClient, familyConfigurationService, null);
+        this(familyRepository, fileStoreClient, familyMasterDataService, userClient, familyConfigurationService, null, null);
     }
 
     /**
      * Backward-compatible constructor for testing without FamilyConfigurationService.
+     *
+     * @param familyRepository data repository for family lookups and exclusivity queries
+     * @param fileStoreClient client verifying document existence in FileStore
+     * @param familyMasterDataService service providing MDMS relationship master data
+     * @param userClient client communicating with user service to verify citizen identity
      */
     public FamilyValidator(FamilyRepository familyRepository,
                            FileStoreClient fileStoreClient,
                            FamilyMasterDataService familyMasterDataService,
                            UserClient userClient) {
-        this(familyRepository, fileStoreClient, familyMasterDataService, userClient, null, null);
+        this(familyRepository, fileStoreClient, familyMasterDataService, userClient, null, null, null);
     }
 
     /**
@@ -317,7 +354,7 @@ public class FamilyValidator {
         if (member.getProperties() == null || member.getProperties().isEmpty()) {
             return;
         }
-        for (UserProperty prop : member.getProperties()) {
+        for (MemberProperty prop : member.getProperties()) {
             if (StringUtils.isBlank(prop.getLocalityType())) {
                 throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_LOCALITY_TYPE_MANDATORY);
             }
@@ -351,11 +388,10 @@ public class FamilyValidator {
                     throw new CustomException(FamilyConstants.ERROR_PROPERTY_CONSENT_TOKEN_REQUIRED,
                             FamilyConstants.MSG_PROPERTY_CONSENT_TOKEN_REQUIRED + urban.getUpyogPropertyId());
                 }
-                if (userClient == null) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                            FamilyConstants.MSG_USER_CLIENT_UNAVAILABLE_FOR_CONSENT);
+                if (urbanPropertyConsentValidator == null) {
+                    throw new CustomException(FamilyConstants.ERROR_CONSENT_VALIDATOR_UNAVAILABLE, FamilyConstants.MSG_CONSENT_VALIDATOR_UNAVAILABLE);
                 }
-                boolean valid = userClient.validatePropertyConsentToken(urban.getUpyogPropertyId(), consentToken, request.getRequestInfo());
+                boolean valid = urbanPropertyConsentValidator.validatePropertyConsentToken(urban.getUpyogPropertyId(), consentToken);
                 if (!valid) {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_PROPERTY_CONSENT_TOKEN,
                             FamilyConstants.MSG_INVALID_PROPERTY_CONSENT_TOKEN_PREFIX + urban.getUpyogPropertyId());
@@ -373,7 +409,7 @@ public class FamilyValidator {
             }
 
             if (prop.getDocument() != null) {
-                validateUserDocument(tenantId, prop.getDocument());
+                validateFamilyDocument(tenantId, prop.getDocument());
             }
         }
     }
@@ -390,15 +426,15 @@ public class FamilyValidator {
         if (member.getIncome() == null) {
             return;
         }
-        UserIncomeDetail income = member.getIncome();
+        MemberIncome income = member.getIncome();
         if (StringUtils.isNotBlank(income.getOccupation())) {
             familyMasterDataService.validateOccupation(request.getRequestInfo(), tenantId, income.getOccupation());
         }
         if (income.getSalaryProofDocument() != null) {
-            validateUserDocument(tenantId, income.getSalaryProofDocument());
+            validateFamilyDocument(tenantId, income.getSalaryProofDocument());
         }
         if (income.getTaxProofDocument() != null) {
-            validateUserDocument(tenantId, income.getTaxProofDocument());
+            validateFamilyDocument(tenantId, income.getTaxProofDocument());
         }
     }
 
@@ -413,12 +449,22 @@ public class FamilyValidator {
         if (member.getVehicles() == null || member.getVehicles().isEmpty()) {
             return;
         }
-        for (UserVehicleDetail vehicle : member.getVehicles()) {
+        for (MemberVehicle vehicle : member.getVehicles()) {
             if (StringUtils.isBlank(vehicle.getVehicleNumber())) {
                 throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_VEHICLE_NUMBER_MANDATORY);
             }
             if (vehicle.getRcDocument() != null) {
-                validateUserDocument(tenantId, vehicle.getRcDocument());
+                validateFamilyDocument(tenantId, vehicle.getRcDocument());
+            }
+        }
+    }
+
+    private void validateFamilyDocument(String tenantId, FamilyDocument doc) {
+        if (doc != null && StringUtils.isNotBlank(doc.getFilestoreId())) {
+            boolean exists = fileStoreClient.validateFileExists(tenantId, doc.getFilestoreId());
+            if (!exists) {
+                throw new CustomException(FamilyConstants.ERROR_FILESTORE_NOT_FOUND,
+                        FamilyConstants.MSG_FILESTORE_NOT_FOUND_PREFIX + doc.getFilestoreId());
             }
         }
     }

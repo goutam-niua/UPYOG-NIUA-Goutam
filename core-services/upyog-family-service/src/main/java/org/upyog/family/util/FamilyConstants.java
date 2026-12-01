@@ -326,4 +326,327 @@ public final class FamilyConstants {
     public static final String PROP_JSON_VALID = "valid";
     public static final String MSG_USER_CLIENT_UNAVAILABLE = "User verification client is unavailable";
     public static final String MSG_USER_CLIENT_UNAVAILABLE_FOR_CONSENT = "User verification client is unavailable for validating property consent";
+
+    // ==========================================
+    // Property Linking, OTP & Consent Constants
+    // ==========================================
+    /** Constant for property document reference type. */
+    public static final String REFERENCE_TYPE_PROPERTY = "PROPERTY";
+
+    /** Tracking reference ID prefix for property OTP challenges. */
+    public static final String PREFIX_PROP_REF = "PROP-REF-";
+
+    /** Property authorization consent token prefix. */
+    public static final String PREFIX_PROP_CONSENT = "PROP-CONSENT-";
+
+    /** Default pagination search limit for property queries. */
+    public static final int DEFAULT_PROPERTY_SEARCH_LIMIT = 50;
+
+    /** Property ownership category constant for individual single owner. */
+    public static final String OWNERSHIP_CATEGORY_INDIVIDUAL_SINGLEOWNER = "INDIVIDUAL.SINGLEOWNER";
+
+    /** Keyword identifying multiple ownership in category string. */
+    public static final String OWNERSHIP_KEYWORD_MULTIPLE = "MULTIPLE";
+
+    /** Keyword identifying joint ownership in category string. */
+    public static final String OWNERSHIP_KEYWORD_JOINT = "JOINT";
+
+    /** Property ownership type constant for individual ownership. */
+    public static final String OWNERSHIP_TYPE_INDIVIDUAL = "INDIVIDUAL";
+
+    /** Query parameter name for property assessment IDs. */
+    public static final String PARAM_PROPERTY_IDS = "propertyIds";
+
+    /** JSON key for Properties array in remote property-services responses. */
+    public static final String JSON_KEY_PROPERTIES_PASCAL = "Properties";
+
+    /** JSON key for door number in address. */
+    public static final String JSON_KEY_DOOR_NO = "doorNo";
+
+    /** JSON key for building name in address. */
+    public static final String JSON_KEY_BUILDING_NAME = "buildingName";
+
+    /** JSON key for street name in address. */
+    public static final String JSON_KEY_STREET = "street";
+
+    /** JSON key for locality object in address. */
+    public static final String JSON_KEY_LOCALITY = "locality";
+
+    /** JSON key for city in address. */
+    public static final String JSON_KEY_CITY = "city";
+
+    /** JSON key for owners array. */
+    public static final String JSON_KEY_OWNERS = "owners";
+
+    /** JSON key for isPrimaryOwner flag. */
+    public static final String JSON_KEY_IS_PRIMARY_OWNER = "isPrimaryOwner";
+
+    /** JSON key for ownership percentage. */
+    public static final String JSON_KEY_OWNERSHIP_PERCENTAGE = "ownershipPercentage";
+
+    /** JSON key for ownership category. */
+    public static final String JSON_KEY_OWNERSHIP_CATEGORY = "ownershipCategory";
+
+    /** JSON key for property type. */
+    public static final String JSON_KEY_PROPERTY_TYPE = "propertyType";
+
+    /** JSON key for address composite. */
+    public static final String JSON_KEY_ADDRESS = "address";
+
+    // Property Error Codes
+    /** Error code when property OTP request payload is invalid. */
+    public static final String ERROR_INVALID_PROPERTY_OTP_REQUEST = "INVALID_PROPERTY_OTP_REQUEST";
+
+    /** Error code when rate limit for OTP generation is exceeded. */
+    public static final String ERROR_OTP_RATE_LIMIT_EXCEEDED = "OTP_RATE_LIMIT_EXCEEDED";
+
+    /** Error code when target property is not found in property-services. */
+    public static final String ERROR_PROPERTY_NOT_FOUND = "PROPERTY_NOT_FOUND";
+
+    /** Error code when remote OTP client fails to send SMS. */
+    public static final String ERROR_OTP_DISPATCH_FAILED = "OTP_DISPATCH_FAILED";
+
+    /** Error code when mandatory environment configuration is missing. */
+    public static final String ERROR_CONFIGURATION_ERROR = "CONFIGURATION_ERROR";
+
+    /** Error code when OTP verify request parameters are missing. */
+    public static final String ERROR_INVALID_OTP_VERIFY_REQUEST = "INVALID_OTP_VERIFY_REQUEST";
+
+    /** Error code when OTP verification challenge session is missing or expired. */
+    public static final String ERROR_INVALID_OTP_SESSION = "INVALID_OTP_SESSION";
+
+    /** Error code when maximum failed verification attempts are exhausted. */
+    public static final String ERROR_MAX_OTP_ATTEMPTS_EXCEEDED = "MAX_OTP_ATTEMPTS_EXCEEDED";
+
+    /** Error code when submitted OTP does not match issued challenge. */
+    public static final String ERROR_INVALID_OTP = "INVALID_OTP";
+
+    /** Error code when property consent validation request is invalid. */
+    public static final String ERROR_INVALID_CONSENT_VALIDATE_REQUEST = "INVALID_CONSENT_VALIDATE_REQUEST";
+
+    /** Error code when consent validator dependency is missing or unavailable. */
+    public static final String ERROR_CONSENT_VALIDATOR_UNAVAILABLE = "CONSENT_VALIDATOR_UNAVAILABLE";
+
+    /** Error code when ownership category is missing. */
+    public static final String ERROR_OWNERSHIP_CATEGORY_MANDATORY = "OWNERSHIP_CATEGORY_MANDATORY";
+
+    /** Error code when property object is null. */
+    public static final String ERROR_INVALID_PROPERTY = "INVALID_PROPERTY";
+
+    /** Error code when municipal property has no registered owners. */
+    public static final String ERROR_PROPERTY_HAS_NO_OWNERS = "PROPERTY_HAS_NO_OWNERS";
+
+    /** Error code when property has reached maximum linking capacity. */
+    public static final String ERROR_PROPERTY_ALREADY_LINKED = "PROPERTY_ALREADY_LINKED";
+
+    /** Error code when registered property owner lacks mobile contact. */
+    public static final String ERROR_OWNER_MOBILE_NOT_REGISTERED = "OWNER_MOBILE_NOT_REGISTERED";
+
+    /** Error code when requested mobile number does not match registered owner. */
+    public static final String ERROR_OWNER_MOBILE_MISMATCH = "OWNER_MOBILE_MISMATCH";
+
+    /** Error code when rural property request payload is null or invalid. */
+    public static final String ERROR_INVALID_PROPERTY_REQUEST = "INVALID_PROPERTY_REQUEST";
+
+    /** Error code when authenticated caller UUID is missing in RequestInfo. */
+    public static final String ERROR_CALLER_AUTHENTICATION_REQUIRED = "CALLER_AUTHENTICATION_REQUIRED";
+
+    /** Error code when rural property mandatory location fields are missing. */
+    public static final String ERROR_RURAL_PROPERTY_MANDATORY_FIELDS = "RURAL_PROPERTY_MANDATORY_FIELDS";
+
+    /** Error code when property ID is mandatory for update or delete. */
+    public static final String ERROR_PROPERTY_ID_MANDATORY = "PROPERTY_ID_MANDATORY";
+
+    /** Error code when tenantId is mandatory for property mutations. */
+    public static final String ERROR_TENANT_ID_MANDATORY = "TENANT_ID_MANDATORY";
+
+    /** Error code when delete request is invalid. */
+    public static final String ERROR_INVALID_DELETE_REQUEST = "INVALID_DELETE_REQUEST";
+
+    /** Error code when rural property search criteria is empty. */
+    public static final String ERROR_INVALID_SEARCH_CRITERIA = "INVALID_SEARCH_CRITERIA";
+
+    /** Error code when property locality type is missing. */
+    public static final String ERROR_LOCALITY_TYPE_MANDATORY = "LOCALITY_TYPE_MANDATORY";
+
+    /** Error code when property ownership type is missing. */
+    public static final String ERROR_OWNERSHIP_TYPE_MANDATORY = "OWNERSHIP_TYPE_MANDATORY";
+
+    /** Error code when parameters are invalid. */
+    public static final String ERROR_INVALID_PARAMETERS = "INVALID_PARAMETERS";
+
+    /** Error code when familyId is missing on property. */
+    public static final String ERROR_FAMILY_ID_MISSING = "FAMILY_ID_MISSING";
+
+    /** Error code when family cannot be resolved for a citizen. */
+    public static final String ERROR_FAMILY_RESOLUTION_FAILED = "FAMILY_RESOLUTION_FAILED";
+
+    /** Error code when family has no members. */
+    public static final String ERROR_NO_MEMBERS_FOUND = "NO_MEMBERS_FOUND";
+
+    /** Error code when member identifier is mandatory. */
+    public static final String ERROR_MEMBER_IDENTIFIER_MANDATORY = "MEMBER_IDENTIFIER_MANDATORY";
+
+    /** Error code when search criteria for property service is invalid. */
+    public static final String ERROR_INVALID_PROPERTY_SEARCH_CRITERIA = "INVALID_PROPERTY_SEARCH_CRITERIA";
+
+    /** Error code when property service configuration is missing. */
+    public static final String ERROR_PROPERTY_SERVICE_CONFIG_MISSING = "PROPERTY_SERVICE_CONFIG_MISSING";
+
+    /** Error code when remote property retrieval fails. */
+    public static final String ERROR_PROPERTY_FETCH_FAILED = "PROPERTY_FETCH_FAILED";
+
+    // Property Validation Messages
+    /** Message when tenantId and propertyId are mandatory for sending OTP. */
+    public static final String MSG_INVALID_PROPERTY_OTP_REQUEST = "Both tenantId and propertyId are mandatory to send property OTP";
+
+    /** Message when rate limit is exceeded for property OTP dispatch. */
+    public static final String MSG_OTP_RATE_LIMIT_EXCEEDED_PROPERTY = "Maximum OTP dispatch attempts exceeded for this property. Please wait before retrying.";
+
+    /** Generic message when rate limit is exceeded for OTP dispatch. */
+    public static final String MSG_OTP_RATE_LIMIT_EXCEEDED_GENERIC = "Maximum OTP dispatch attempts exceeded. Please try again later.";
+
+    /** Message prefix when municipal property is not found. */
+    public static final String MSG_NO_MUNICIPAL_PROPERTY_FOUND_PREFIX = "No municipal property found matching ID: ";
+
+    /** Message prefix when OTP dispatch fails. */
+    public static final String MSG_OTP_DISPATCH_FAILED_PREFIX = "Unable to send OTP to property owner: ";
+
+    /** Message when property OTP TTL configuration is missing. */
+    public static final String MSG_CONFIG_PROPERTY_OTP_TTL_MANDATORY = "Configuration property.otp.reference.ttl.ms is mandatory and must be configured";
+
+    /** Message when property OTP verify max attempts configuration is missing. */
+    public static final String MSG_CONFIG_PROPERTY_OTP_MAX_ATTEMPTS_MANDATORY = "Configuration property.otp.verify.max.attempts is mandatory and must be configured";
+
+    /** Message when property consent token TTL configuration is missing. */
+    public static final String MSG_CONFIG_PROPERTY_CONSENT_TTL_MANDATORY = "Configuration property.consent.token.ttl.ms is mandatory and must be configured";
+
+    /** Message on successful property OTP dispatch. */
+    public static final String MSG_OTP_SENT_SUCCESS_TO_OWNER = "OTP sent successfully to registered property owner";
+
+    /** Message when mandatory verify parameters are missing. */
+    public static final String MSG_INVALID_OTP_VERIFY_REQUEST = "propertyId, referenceId, and otp are mandatory to verify property OTP";
+
+    /** Message when OTP challenge session is expired or not found. */
+    public static final String MSG_INVALID_OTP_SESSION = "OTP verification session expired or not found. Please request a new OTP.";
+
+    /** Message when maximum OTP attempts are exhausted. */
+    public static final String MSG_MAX_OTP_ATTEMPTS_EXCEEDED = "Maximum OTP verification attempts exceeded. Session invalidated.";
+
+    /** Message when incorrect OTP is entered. */
+    public static final String MSG_INVALID_OTP = "Incorrect OTP entered. Please try again.";
+
+    /** Message on successful property ownership verification. */
+    public static final String MSG_PROPERTY_OWNERSHIP_VERIFIED_SUCCESS = "Property ownership successfully verified";
+
+    /** Message when consent validation property ID is missing. */
+    public static final String MSG_PROPERTY_ID_MANDATORY = "propertyId is mandatory";
+
+    /** Message when consent token is valid. */
+    public static final String MSG_CONSENT_TOKEN_VALID = "Consent token is valid and unexpired";
+
+    /** Message when consent token is invalid. */
+    public static final String MSG_CONSENT_TOKEN_INVALID = "Consent token is invalid, expired, or does not match property";
+
+    /** Message when consent validator service is unavailable. */
+    public static final String MSG_CONSENT_VALIDATOR_UNAVAILABLE = "Urban property consent validator is required but not available";
+
+    /** Message when ownership category is mandatory. */
+    public static final String MSG_OWNERSHIP_CATEGORY_MANDATORY = "Property ownership category is mandatory and cannot be null or blank";
+
+    /** Message when property info is null. */
+    public static final String MSG_INVALID_PROPERTY_INFO = "Property information cannot be null";
+
+    /** Message prefix when property has no registered owners. */
+    public static final String MSG_PROPERTY_HAS_NO_OWNERS_PREFIX = "No registered owners found for property: ";
+
+    /** Message prefix when property is already fully linked. */
+    public static final String MSG_PROPERTY_ALREADY_LINKED_PREFIX = "Property ";
+
+    /** Message suffix when property is already fully linked. */
+    public static final String MSG_PROPERTY_ALREADY_LINKED_SUFFIX = " is already linked to maximum permitted family units";
+
+    /** Message when single owner has no registered mobile number. */
+    public static final String MSG_SINGLE_OWNER_NO_MOBILE = "The registered owner of this property does not have a valid mobile number in municipal records";
+
+    /** Message when no co-owners have a registered mobile number. */
+    public static final String MSG_CO_OWNERS_NO_MOBILE = "None of the registered co-owners have a valid mobile number in municipal records";
+
+    /** Message when provided mobile number does not match registered owner. */
+    public static final String MSG_OWNER_MOBILE_MISMATCH = "The provided mobile number does not match any registered owner of this property";
+
+    /** Message when request payload is null. */
+    public static final String MSG_INVALID_PROPERTY_REQUEST_NULL = "Request payload cannot be null";
+
+    /** Message when property details are null. */
+    public static final String MSG_INVALID_PROPERTY_DETAILS_NULL = "Property details cannot be null";
+
+    /** Message when caller authentication is required. */
+    public static final String MSG_CALLER_AUTHENTICATION_REQUIRED = "Authenticated caller user UUID in RequestInfo is mandatory";
+
+    /** Message when rural property mandatory location fields are missing. */
+    public static final String MSG_RURAL_PROPERTY_MANDATORY_FIELDS = "Gram Panchayat, Village name, and Tenant ID are mandatory for rural property declarations";
+
+    /** Message when property ID is mandatory for update. */
+    public static final String MSG_PROPERTY_ID_MANDATORY_UPDATE = "Property ID is mandatory for update operations";
+
+    /** Message when tenantId is mandatory for update. */
+    public static final String MSG_TENANT_ID_MANDATORY_UPDATE = "Tenant ID is mandatory for update operations";
+
+    /** Message when tenantId is mandatory for property search. */
+    public static final String MSG_TENANT_ID_MANDATORY_SEARCH = "Tenant ID is mandatory for property search";
+
+    /** Message when property ID is mandatory for delete. */
+    public static final String MSG_PROPERTY_ID_MANDATORY_DELETE = "Property ID is mandatory for delete operations";
+
+    /** Message when tenantId is mandatory for delete. */
+    public static final String MSG_TENANT_ID_MANDATORY_DELETE = "Tenant ID is mandatory for delete operations";
+
+    /** Message when search criteria is empty. */
+    public static final String MSG_INVALID_SEARCH_CRITERIA = "At least one search filter must be specified";
+
+    /** Message when localityType is mandatory. */
+    public static final String MSG_LOCALITY_TYPE_MANDATORY_DETAIL = "localityType is mandatory and cannot be null or blank";
+
+    /** Message when ownershipType is mandatory. */
+    public static final String MSG_OWNERSHIP_TYPE_MANDATORY_DETAIL = "ownershipType is mandatory and cannot be null or blank";
+
+    /** Message prefix when rural property is not found in family. */
+    public static final String MSG_RURAL_PROPERTY_NOT_FOUND_IN_FAMILY_PREFIX = "Rural property with ID ";
+
+    /** Message middle part when rural property is not found in family. */
+    public static final String MSG_RURAL_PROPERTY_NOT_FOUND_IN_FAMILY_MIDDLE = " not found in family ";
+
+    /** Message when propertyId and tenantId are mandatory. */
+    public static final String MSG_PROPERTY_ID_TENANT_ID_MANDATORY = "propertyId and tenantId are mandatory";
+
+    /** Message when property is not linked to any family unit. */
+    public static final String MSG_FAMILY_ID_MISSING_PROPERTY = "Property is not linked to any family unit";
+
+    /** Message prefix when family is not found with ID. */
+    public static final String MSG_FAMILY_NOT_FOUND_WITH_ID_PREFIX = "Family not found matching ID: ";
+
+    /** Message prefix when family resolution fails. */
+    public static final String MSG_FAMILY_RESOLUTION_FAILED_PREFIX = "Unable to resolve active family unit for citizen ";
+
+    /** Message suffix when family resolution fails. */
+    public static final String MSG_FAMILY_RESOLUTION_FAILED_SUFFIX = ". Provide explicit familyId or verify member registration.";
+
+    /** Message when family contains no active members. */
+    public static final String MSG_NO_MEMBERS_FOUND = "Family contains no active members";
+
+    /** Message when member identifier is mandatory. */
+    public static final String MSG_MEMBER_IDENTIFIER_MANDATORY = "Either memberId or userUuid must be provided to associate property";
+
+    /** Message prefix when member is not found in family. */
+    public static final String MSG_MEMBER_NOT_FOUND_MATCHING_PREFIX = "No member found matching provided userUuid or memberId in family ";
+
+    /** Message when tenantId and propertyId are mandatory to search property. */
+    public static final String MSG_INVALID_PROPERTY_SEARCH_CRITERIA = "Both tenantId and propertyId are mandatory to search property";
+
+    /** Message when property tax service configuration is missing. */
+    public static final String MSG_PROPERTY_SERVICE_CONFIG_MISSING = "Property tax service configuration is missing";
+
+    /** Message prefix when property fetch from remote service fails. */
+    public static final String MSG_PROPERTY_FETCH_FAILED_PREFIX = "Failed to retrieve property details from property tax service: ";
 }

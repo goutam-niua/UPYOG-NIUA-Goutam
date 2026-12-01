@@ -32,10 +32,16 @@ public class UrbanPropertyDetail {
     private String id;
 
     /**
-     * Foreign key reference linking to the parent {@link UserProperty#propertyId}.
+     * Foreign key reference linking to the parent {@link MemberProperty#propertyId}.
      */
     @JsonProperty("propertyId")
     private String propertyId;
+
+    /**
+     * Target tenant identifier.
+     */
+    @JsonProperty("tenantId")
+    private String tenantId;
 
     /**
      * Unique property assessment identifier from UPYOG Property Tax system (e.g. {@code PG-PT-1013-008987}).
@@ -60,4 +66,10 @@ public class UrbanPropertyDetail {
      */
     @JsonProperty("consentToken")
     private String consentToken;
+
+    /**
+     * Standard UPYOG audit metadata tracking creation and modification actor UUIDs and timestamps.
+     */
+    @JsonProperty("auditDetails")
+    private AuditDetails auditDetails;
 }

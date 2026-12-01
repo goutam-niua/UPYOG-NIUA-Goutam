@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.upyog.family.domain.model.FamilyStatus;
 import org.upyog.family.domain.service.config.FamilyConfigurationService;
 import org.upyog.family.domain.service.master.FamilyMasterDataService;
+import org.upyog.family.domain.service.property.UrbanPropertyConsentValidator;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.FileStoreClient;
 import org.upyog.family.persistence.repository.RequesterDxClient;
@@ -17,13 +18,14 @@ import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.web.contract.AddMemberRequest;
 import org.upyog.family.web.contract.CitizenProfile;
 import org.upyog.family.web.contract.Family;
+import org.upyog.family.web.contract.FamilyDocument;
 import org.upyog.family.web.contract.FamilyMember;
+import org.upyog.family.web.contract.MemberIncome;
+import org.upyog.family.web.contract.MemberProperty;
+import org.upyog.family.web.contract.MemberVehicle;
 import org.upyog.family.web.contract.RuralPropertyDetail;
 import org.upyog.family.web.contract.UrbanPropertyDetail;
 import org.upyog.family.web.contract.UserDocument;
-import org.upyog.family.web.contract.UserIncomeDetail;
-import org.upyog.family.web.contract.UserProperty;
-import org.upyog.family.web.contract.UserVehicleDetail;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -47,9 +49,38 @@ public class AddMemberValidator {
     private final UserClient userClient;
     private final FamilyConfigurationService familyConfigurationService;
     private final FileStoreClient fileStoreClient;
+    private final UrbanPropertyConsentValidator urbanPropertyConsentValidator;
 
     /**
-     * Constructs an AddMemberValidator with required repository, master data, DX requester, user client, configuration service, and filestore client.
+     * Constructs an AddMemberValidator with required repository, master data, DX requester, user client, configuration service, filestore client, and urban property consent validator.
+     *
+     * @param familyRepository repository for family persistence and query lookups
+     * @param masterDataService service for MDMS relationship validation
+     * @param requesterDxClient client for validating consent tokens against DX requester
+     * @param userClient client for user profile lookups and identity verification
+     * @param familyConfigurationService service validating state family configuration policy
+     * @param fileStoreClient client for verifying document existence in FileStore
+     * @param urbanPropertyConsentValidator validator enforcing municipal urban property ownership consent tokens
+     */
+    @Autowired
+    public AddMemberValidator(FamilyRepository familyRepository,
+                              FamilyMasterDataService masterDataService,
+                              RequesterDxClient requesterDxClient,
+                              UserClient userClient,
+                              @Autowired(required = false) FamilyConfigurationService familyConfigurationService,
+                              @Autowired(required = false) FileStoreClient fileStoreClient,
+                              @Autowired(required = false) UrbanPropertyConsentValidator urbanPropertyConsentValidator) {
+        this.familyRepository = familyRepository;
+        this.masterDataService = masterDataService;
+        this.requesterDxClient = requesterDxClient;
+        this.userClient = userClient;
+        this.familyConfigurationService = familyConfigurationService;
+        this.fileStoreClient = fileStoreClient;
+        this.urbanPropertyConsentValidator = urbanPropertyConsentValidator;
+    }
+
+    /**
+     * Backward-compatible constructor without urban property consent validator.
      *
      * @param familyRepository repository for family persistence and query lookups
      * @param masterDataService service for MDMS relationship validation
@@ -58,19 +89,13 @@ public class AddMemberValidator {
      * @param familyConfigurationService service validating state family configuration policy
      * @param fileStoreClient client for verifying document existence in FileStore
      */
-    @Autowired
     public AddMemberValidator(FamilyRepository familyRepository,
                               FamilyMasterDataService masterDataService,
                               RequesterDxClient requesterDxClient,
                               UserClient userClient,
-                              @Autowired(required = false) FamilyConfigurationService familyConfigurationService,
-                              @Autowired(required = false) FileStoreClient fileStoreClient) {
-        this.familyRepository = familyRepository;
-        this.masterDataService = masterDataService;
-        this.requesterDxClient = requesterDxClient;
-        this.userClient = userClient;
-        this.familyConfigurationService = familyConfigurationService;
-        this.fileStoreClient = fileStoreClient;
+                              FamilyConfigurationService familyConfigurationService,
+                              FileStoreClient fileStoreClient) {
+        this(familyRepository, masterDataService, requesterDxClient, userClient, familyConfigurationService, fileStoreClient, null);
     }
 
     /**
@@ -87,7 +112,7 @@ public class AddMemberValidator {
                               RequesterDxClient requesterDxClient,
                               UserClient userClient,
                               FamilyConfigurationService familyConfigurationService) {
-        this(familyRepository, masterDataService, requesterDxClient, userClient, familyConfigurationService, null);
+        this(familyRepository, masterDataService, requesterDxClient, userClient, familyConfigurationService, null, null);
     }
 
     /**
@@ -102,7 +127,7 @@ public class AddMemberValidator {
                               FamilyMasterDataService masterDataService,
                               RequesterDxClient requesterDxClient,
                               UserClient userClient) {
-        this(familyRepository, masterDataService, requesterDxClient, userClient, null, null);
+        this(familyRepository, masterDataService, requesterDxClient, userClient, null, null, null);
     }
 
     /**
@@ -314,11 +339,11 @@ public class AddMemberValidator {
      * @throws CustomException if mandatory property attributes or proof documents are missing or invalid
      */
     private void validateMemberProperties(FamilyMember member, RequestInfo requestInfo, String tenantId) {
-        List<UserProperty> properties = member.getProperties();
+        List<MemberProperty> properties = member.getProperties();
         if (properties == null || properties.isEmpty()) {
             return;
         }
-        for (UserProperty prop : properties) {
+        for (MemberProperty prop : properties) {
             if (StringUtils.isBlank(prop.getLocalityType())) {
                 throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_LOCALITY_TYPE_MANDATORY);
             }
@@ -347,11 +372,10 @@ public class AddMemberValidator {
                     throw new CustomException(FamilyConstants.ERROR_PROPERTY_CONSENT_TOKEN_REQUIRED,
                             FamilyConstants.MSG_PROPERTY_CONSENT_TOKEN_REQUIRED + urban.getUpyogPropertyId());
                 }
-                if (userClient == null) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                            FamilyConstants.MSG_USER_CLIENT_UNAVAILABLE_FOR_CONSENT);
+                if (urbanPropertyConsentValidator == null) {
+                    throw new CustomException(FamilyConstants.ERROR_CONSENT_VALIDATOR_UNAVAILABLE, FamilyConstants.MSG_CONSENT_VALIDATOR_UNAVAILABLE);
                 }
-                boolean valid = userClient.validatePropertyConsentToken(urban.getUpyogPropertyId(), consentToken, requestInfo);
+                boolean valid = urbanPropertyConsentValidator.validatePropertyConsentToken(urban.getUpyogPropertyId(), consentToken);
                 if (!valid) {
                     throw new CustomException(FamilyConstants.ERROR_INVALID_PROPERTY_CONSENT_TOKEN,
                             FamilyConstants.MSG_INVALID_PROPERTY_CONSENT_TOKEN_PREFIX + urban.getUpyogPropertyId());
@@ -362,7 +386,7 @@ public class AddMemberValidator {
             }
 
             if (prop.getDocument() != null) {
-                validateUserDocument(tenantId, prop.getDocument());
+                validateFamilyDocument(tenantId, prop.getDocument());
             }
         }
     }
@@ -376,7 +400,7 @@ public class AddMemberValidator {
      * @throws CustomException if occupation is invalid in MDMS or attached proofs do not exist
      */
     private void validateMemberIncome(FamilyMember member, RequestInfo requestInfo, String tenantId) {
-        UserIncomeDetail income = member.getIncome();
+        MemberIncome income = member.getIncome();
         if (income == null) {
             return;
         }
@@ -387,10 +411,10 @@ public class AddMemberValidator {
             masterDataService.validateOccupation(requestInfo, tenantId, income.getOccupation());
         }
         if (income.getSalaryProofDocument() != null) {
-            validateUserDocument(tenantId, income.getSalaryProofDocument());
+            validateFamilyDocument(tenantId, income.getSalaryProofDocument());
         }
         if (income.getTaxProofDocument() != null) {
-            validateUserDocument(tenantId, income.getTaxProofDocument());
+            validateFamilyDocument(tenantId, income.getTaxProofDocument());
         }
     }
 
@@ -402,16 +426,32 @@ public class AddMemberValidator {
      * @throws CustomException if vehicle number is missing or RC document does not exist in FileStore
      */
     private void validateMemberVehicles(FamilyMember member, String tenantId) {
-        List<UserVehicleDetail> vehicles = member.getVehicles();
+        List<MemberVehicle> vehicles = member.getVehicles();
         if (vehicles == null || vehicles.isEmpty()) {
             return;
         }
-        for (UserVehicleDetail vehicle : vehicles) {
+        for (MemberVehicle vehicle : vehicles) {
             if (StringUtils.isBlank(vehicle.getVehicleNumber())) {
                 throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_VEHICLE_NUMBER_MANDATORY);
             }
             if (vehicle.getRcDocument() != null) {
-                validateUserDocument(tenantId, vehicle.getRcDocument());
+                validateFamilyDocument(tenantId, vehicle.getRcDocument());
+            }
+        }
+    }
+
+    private void validateFamilyDocument(String tenantId, FamilyDocument doc) {
+        if (doc != null) {
+            if (StringUtils.isBlank(doc.getFilestoreId())) {
+                throw new CustomException(FamilyConstants.ERROR_FILESTORE_NOT_FOUND,
+                        FamilyConstants.MSG_DOCUMENT_FILESTORE_ID_MANDATORY);
+            }
+            if (fileStoreClient != null) {
+                boolean exists = fileStoreClient.validateFileExists(tenantId, doc.getFilestoreId());
+                if (!exists) {
+                    throw new CustomException(FamilyConstants.ERROR_FILESTORE_NOT_FOUND,
+                            FamilyConstants.MSG_FILESTORE_NOT_FOUND_PREFIX + doc.getFilestoreId());
+                }
             }
         }
     }

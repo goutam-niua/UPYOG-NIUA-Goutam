@@ -37,6 +37,12 @@ public class PropertyOwner {
     private String propertyId;
 
     /**
+     * Target tenant identifier.
+     */
+    @JsonProperty("tenantId")
+    private String tenantId;
+
+    /**
      * Citizen {@code uuid} corresponding to the owner record in {@code egov-user}.
      * Null for non-individual/organizational owners.
      */

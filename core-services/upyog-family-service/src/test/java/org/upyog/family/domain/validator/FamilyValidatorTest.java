@@ -5,6 +5,7 @@ import org.egov.common.contract.request.User;
 import org.upyog.family.config.FamilyConfiguration;
 import org.upyog.family.domain.model.FamilyStatus;
 import org.upyog.family.domain.service.master.FamilyMasterDataService;
+import org.upyog.family.domain.service.property.UrbanPropertyConsentValidator;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.FileStoreClient;
 import org.upyog.family.persistence.repository.UserClient;
@@ -17,9 +18,9 @@ import org.upyog.family.web.contract.FamilyRequest;
 import org.upyog.family.web.contract.FamilySplitRequest;
 import org.upyog.family.web.contract.RuralPropertyDetail;
 import org.upyog.family.web.contract.UrbanPropertyDetail;
-import org.upyog.family.web.contract.UserIncomeDetail;
-import org.upyog.family.web.contract.UserProperty;
-import org.upyog.family.web.contract.UserVehicleDetail;
+import org.upyog.family.web.contract.MemberIncome;
+import org.upyog.family.web.contract.MemberProperty;
+import org.upyog.family.web.contract.MemberVehicle;
 import org.upyog.family.web.contract.Workflow;
 import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,6 +62,9 @@ class FamilyValidatorTest {
 
     @Mock
     private UserClient userClient;
+
+    @Mock
+    private UrbanPropertyConsentValidator urbanPropertyConsentValidator;
 
     @Mock
     private FamilyConfiguration configuration;
@@ -262,7 +266,7 @@ class FamilyValidatorTest {
     void validateCreate_RuralPropertyMissingDetail() {
         when(familyRepository.findActiveFamilyIdsByMemberUuid(anyString())).thenReturn(Collections.emptyList());
 
-        UserProperty prop = UserProperty.builder()
+        MemberProperty prop = MemberProperty.builder()
                 .localityType("RURAL")
                 .ruralPropertyDetail(null)
                 .build();
@@ -278,7 +282,7 @@ class FamilyValidatorTest {
     void validateCreate_FullCompositePayload_Success() {
         when(familyRepository.findActiveFamilyIdsByMemberUuid(anyString())).thenReturn(Collections.emptyList());
 
-        UserProperty ruralProp = UserProperty.builder()
+        MemberProperty ruralProp = MemberProperty.builder()
                 .localityType("RURAL")
                 .ownershipType("JOINT")
                 .ruralPropertyDetail(RuralPropertyDetail.builder()
@@ -288,14 +292,14 @@ class FamilyValidatorTest {
                         .build())
                 .build();
 
-        UserIncomeDetail income = UserIncomeDetail.builder()
+        MemberIncome income = MemberIncome.builder()
                 .occupation("SALARIED")
                 .annualIncome(new BigDecimal("850000.00"))
                 .identifierType("PAN")
                 .identifierValue("AFZPK7190K")
                 .build();
 
-        UserVehicleDetail vehicle = UserVehicleDetail.builder()
+        MemberVehicle vehicle = MemberVehicle.builder()
                 .vehicleNumber("DL01AB1234")
                 .vehicleType("4_WHEELER")
                 .build();
@@ -314,11 +318,7 @@ class FamilyValidatorTest {
     @Test
     @DisplayName("validateCreate should succeed with urban property when valid consent token is provided")
     void validateCreate_UrbanProperty_ValidConsentToken_Success() {
-        when(familyRepository.findActiveFamilyIdsByMemberUuid(anyString())).thenReturn(Collections.emptyList());
-        when(userClient.validatePropertyConsentToken(eq("PB-PT-2026-001"), eq("PROP-CONSENT-123"), any()))
-                .thenReturn(true);
-
-        UserProperty urbanProp = UserProperty.builder()
+        MemberProperty urbanProp = MemberProperty.builder()
                 .localityType("URBAN")
                 .ownershipType("INDIVIDUAL")
                 .consentToken("PROP-CONSENT-123")
@@ -331,6 +331,10 @@ class FamilyValidatorTest {
         family.getMembers().get(0).setProperties(Collections.singletonList(urbanProp));
         family.setFamilyAddressPropertyId("PB-PT-2026-001");
 
+        when(familyRepository.findActiveFamilyIdsByMemberUuid(anyString())).thenReturn(Collections.emptyList());
+        when(urbanPropertyConsentValidator.validatePropertyConsentToken(eq("PB-PT-2026-001"), eq("PROP-CONSENT-123")))
+                .thenReturn(true);
+
         assertDoesNotThrow(() -> validator.validateCreate(request));
     }
 
@@ -341,10 +345,10 @@ class FamilyValidatorTest {
     @DisplayName("validateCreate should fail with urban property when invalid consent token is provided")
     void validateCreate_UrbanProperty_InvalidConsentToken_ThrowsException() {
         when(familyRepository.findActiveFamilyIdsByMemberUuid(anyString())).thenReturn(Collections.emptyList());
-        when(userClient.validatePropertyConsentToken(eq("PB-PT-2026-001"), eq("PROP-CONSENT-INVALID"), any()))
+        when(urbanPropertyConsentValidator.validatePropertyConsentToken(eq("PB-PT-2026-001"), eq("PROP-CONSENT-INVALID")))
                 .thenReturn(false);
 
-        UserProperty urbanProp = UserProperty.builder()
+        MemberProperty urbanProp = MemberProperty.builder()
                 .localityType("URBAN")
                 .ownershipType("INDIVIDUAL")
                 .consentToken("PROP-CONSENT-INVALID")
@@ -366,7 +370,7 @@ class FamilyValidatorTest {
     void validateCreate_UrbanProperty_MissingConsentToken_ThrowsException() {
         when(familyRepository.findActiveFamilyIdsByMemberUuid(anyString())).thenReturn(Collections.emptyList());
 
-        UserProperty urbanProp = UserProperty.builder()
+        MemberProperty urbanProp = MemberProperty.builder()
                 .localityType("URBAN")
                 .ownershipType("INDIVIDUAL")
                 .urbanPropertyDetail(UrbanPropertyDetail.builder()
@@ -387,7 +391,7 @@ class FamilyValidatorTest {
     void validateCreate_UrbanProperty_NullUserClient_ThrowsException() {
         FamilyValidator validatorWithoutClient = new FamilyValidator(familyRepository, fileStoreClient, familyMasterDataService, null);
 
-        UserProperty urbanProp = UserProperty.builder()
+        MemberProperty urbanProp = MemberProperty.builder()
                 .localityType("URBAN")
                 .ownershipType("INDIVIDUAL")
                 .consentToken("PROP-CONSENT-123")
@@ -414,7 +418,7 @@ class FamilyValidatorTest {
     void validateCreate_InvalidResidencePropertyId_ThrowsException() {
         when(familyRepository.findActiveFamilyIdsByMemberUuid(anyString())).thenReturn(Collections.emptyList());
 
-        UserProperty ruralProp = UserProperty.builder()
+        MemberProperty ruralProp = MemberProperty.builder()
                 .localityType("RURAL")
                 .ownershipType("INDIVIDUAL")
                 .ruralPropertyDetail(RuralPropertyDetail.builder()

@@ -256,9 +256,9 @@ public class UserIdentityVerificationSecurityTest {
         FamilyMember member = FamilyMember.builder()
                 .userUuid("member-uuid-1")
                 .tenantId("pg.citya")
-                .properties(Collections.singletonList(UserProperty.builder().localityType("URBAN").ownershipType("INDIVIDUAL").build()))
-                .income(UserIncomeDetail.builder().annualIncome(new BigDecimal("500000")).build())
-                .vehicles(Collections.singletonList(UserVehicleDetail.builder().vehicleNumber("PB02AB1234").build()))
+                .properties(Collections.singletonList(MemberProperty.builder().localityType("URBAN").ownershipType("INDIVIDUAL").build()))
+                .income(MemberIncome.builder().annualIncome(new BigDecimal("500000")).build())
+                .vehicles(Collections.singletonList(MemberVehicle.builder().vehicleNumber("PB02AB1234").build()))
                 .citizenDetails(CitizenProfile.builder().caste("GENERAL").isSpeciallyAbled(false).build())
                 .build();
 
