@@ -34,9 +34,6 @@ public class AddressSearchCriteria {
     @JsonProperty("userIds")
     private List<Long> userIds;
 
-    private Integer limit;
-    private Integer offset;
-
     /**
      * Compatibility getter for {@code userUuid} mapping to {@code uuid}.
      *
